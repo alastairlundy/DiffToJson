@@ -14,7 +14,6 @@ A .NET CLI tool supporting .NET 10 and .NET 11 that serializes Git commit diffs 
 ## Development Commands
 - **Build**: `dotnet build src/DiffToJsonCli/DiffToJsonCli.csproj`
 - **Run**: `dotnet run --project src/DiffToJsonCli/DiffToJsonCli.csproj -- [args]`
-- **Publish (Native AOT)**: `dotnet publish -c Release -r [runtime-identifier] -p:PublishAoT=true` - Valid runtime identifiers include the OS part ("win" for Windows, "linux" for Linux, "osx" for macOS), a "-" separator, and the CPU architecture part ("x64" for x86-64 CPUs, "arm64" for ARM64 CPUs). E.g. `win-x64` or `osx-arm64`. 
 
 ## Structure
 - `src/DiffToJsonLib/`: Reusable business logic, including Git data extraction, PII redaction, AI-powered license detection (provider-agnostic), and JSONL serialization/writing.
