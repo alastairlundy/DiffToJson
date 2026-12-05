@@ -51,82 +51,101 @@ public sealed class ChatClientFactory : IChatClientFactory
             if (_cachedClient is not null)
                 return _cachedClient;
 
-            _cachedClient = BuildClient();
+            _cachedClient = BuildClient(_provider, _apiKey, _endpoint, _model);
             return _cachedClient;
         }
     }
 
-    private IChatClient BuildClient()
+    private IChatClient BuildClient(string provider, string apiKey, string endpoint, string model)
     {
-        ArgumentException.ThrowIfNullOrEmpty(_model);
+        ArgumentException.ThrowIfNullOrEmpty(model);
 
-        if (string.IsNullOrEmpty(_provider))
-            ArgumentException.ThrowIfNullOrEmpty(_apiKey);
+        if (string.IsNullOrEmpty(provider))
+            ArgumentException.ThrowIfNullOrEmpty(apiKey);
 
         // ToLowerInvariant preserves the original case-insensitive matching semantics while
         // removing the culture-sensitivity bug (e.g. Turkish dotted-I lowercasing of "I").
-        switch (_provider.ToLowerInvariant())
+        switch (provider.ToLowerInvariant())
         {
             case "anthropic-compatible":
-            {
-                ArgumentException.ThrowIfNullOrEmpty(_endpoint);
-
-                return new AnthropicClient(new ClientOptions
-                    {
-                        ApiKey = _apiKey,
-                        BaseUrl = _endpoint
-                    })
-                    .AsIChatClient(_model);
-            }
+                return BuildAnthropicCompatibleClient(apiKey, endpoint, model);
             case "anthropic":
-            {
-                return new AnthropicClient(new ClientOptions
-                    {
-                        ApiKey = _apiKey,
-                    })
-                    .AsIChatClient(_model);
-            }
+                return BuildAnthropicClient(apiKey, model);
             case "ollama-cloud":
-            {
-                HttpClient httpClient = new();
-                httpClient.BaseAddress = new Uri("https://ollama.com");
-                if (!string.IsNullOrEmpty(_apiKey))
-                {
-                    httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", _apiKey);
-                }
-
-                return new OllamaApiClient(httpClient, _model, OllamaJsonContext.Default);
-            }
+                return BuildOllamaCloudClient(apiKey, model);
             case "ollama":
-            {
-                ArgumentException.ThrowIfNullOrEmpty(_endpoint);
-
-                OllamaApiClient.Configuration configuration = new()
-                {
-                    JsonSerializerContext = OllamaJsonContext.Default,
-                    Model = _model,
-                    Uri = new Uri(_endpoint)
-                };
-                return new OllamaApiClient(configuration);
-            }
+                return BuildOllamaClient(endpoint, model);
             case "openai":
-            {
-                return new OpenAIClient(new ApiKeyCredential(_apiKey))
-                    .GetChatClient(_model)
-                    .AsIChatClient();
-            }
+                return BuildOpenAiClient(apiKey, model);
             // ReSharper disable once RedundantCaseLabel
             case "openai-compatible":
             default:
-            {
-                ArgumentException.ThrowIfNullOrEmpty(_endpoint);
-                return new OpenAIClient(new ApiKeyCredential(_apiKey), new OpenAIClientOptions
-                    {
-                        Endpoint = new Uri(_endpoint)
-                    })
-                    .GetChatClient(_model)
-                    .AsIChatClient();
-            }
+                return BuildOpenAiCompatibleClient(apiKey, endpoint, model);
         }
+    }
+
+    private static IChatClient BuildAnthropicCompatibleClient(string apiKey, string endpoint, string model)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(endpoint);
+
+        return new AnthropicClient(new ClientOptions
+            {
+                ApiKey = apiKey,
+                BaseUrl = endpoint
+            })
+            .AsIChatClient(model);
+    }
+
+    private static IChatClient BuildAnthropicClient(string apiKey, string model)
+    {
+        return new AnthropicClient(new ClientOptions
+            {
+                ApiKey = apiKey,
+            })
+            .AsIChatClient(model);
+    }
+
+    private static IChatClient BuildOllamaCloudClient(string apiKey, string model)
+    {
+        HttpClient httpClient = new();
+        httpClient.BaseAddress = new Uri("https://ollama.com");
+        if (!string.IsNullOrEmpty(apiKey))
+        {
+            httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
+        }
+
+        return new OllamaApiClient(httpClient, model, OllamaJsonContext.Default);
+    }
+
+    private static IChatClient BuildOllamaClient(string endpoint, string model)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(endpoint);
+
+        OllamaApiClient.Configuration configuration = new()
+        {
+            JsonSerializerContext = OllamaJsonContext.Default,
+            Model = model,
+            Uri = new Uri(endpoint)
+        };
+        return new OllamaApiClient(configuration);
+    }
+
+    private static IChatClient BuildOpenAiClient(string apiKey, string model)
+    {
+        return new OpenAIClient(new ApiKeyCredential(apiKey))
+            .GetChatClient(model)
+            .AsIChatClient();
+    }
+
+    private static IChatClient BuildOpenAiCompatibleClient(string apiKey, string endpoint, string model)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(endpoint);
+
+        return new OpenAIClient(new ApiKeyCredential(apiKey), new OpenAIClientOptions
+            {
+                Endpoint = new Uri(endpoint)
+            })
+            .GetChatClient(model)
+            .AsIChatClient();
     }
 }

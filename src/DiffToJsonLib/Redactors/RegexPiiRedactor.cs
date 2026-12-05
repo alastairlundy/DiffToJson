@@ -57,23 +57,34 @@ public sealed partial class RegexPiiRedactor : Redactor
         // exactly as the string-based overload does.
         foreach (ValueMatch match in _regex.EnumerateMatches(source))
         {
-            written = Append(source.Slice(sourceStart, match.Index - sourceStart), destination, written);
-            written = Append(replacement, destination, written);
-            sourceStart = match.Index + match.Length;
-        }
-
-        return Append(source.Slice(sourceStart), destination, written);
-
-        static int Append(ReadOnlySpan<char> value, Span<char> target, int charsWritten)
-        {
-            if (value.Length > target.Length - charsWritten)
+            if (!TryAppend(source.Slice(sourceStart, match.Index - sourceStart), destination, ref written) ||
+                !TryAppend(replacement, destination, ref written))
             {
                 // The Redactor contract documents ArgumentException when destination is too small.
                 throw new ArgumentException("Destination is too short.", nameof(destination));
             }
 
+            sourceStart = match.Index + match.Length;
+        }
+
+        if (!TryAppend(source.Slice(sourceStart), destination, ref written))
+        {
+            // The Redactor contract documents ArgumentException when destination is too small.
+            throw new ArgumentException("Destination is too short.", nameof(destination));
+        }
+
+        return written;
+
+        static bool TryAppend(ReadOnlySpan<char> value, Span<char> target, ref int charsWritten)
+        {
+            if (value.Length > target.Length - charsWritten)
+            {
+                return false;
+            }
+
             value.CopyTo(target.Slice(charsWritten));
-            return charsWritten + value.Length;
+            charsWritten += value.Length;
+            return true;
         }
     }
 }

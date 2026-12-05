@@ -14,6 +14,7 @@
    limitations under the License.
  */
 
+using System.Globalization;
 using System.IO.Abstractions;
 using System.Text.Json;
 using ModelsDotDevSharp;
@@ -142,7 +143,7 @@ public sealed class CapabilityCache
                 return null;
 
             string text = _fileSystem.File.ReadAllText(path);
-            if (DateTimeOffset.TryParse(text, out DateTimeOffset timestamp))
+            if (DateTimeOffset.TryParse(text, CultureInfo.InvariantCulture, DateTimeStyles.None, out DateTimeOffset timestamp))
                 return timestamp;
 
             return null;
