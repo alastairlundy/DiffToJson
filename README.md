@@ -58,7 +58,7 @@ See [GLOSSARY.md](./GLOSSARY.md) for canonical definitions of Training Example, 
 
 ### System Requirements
 * **Git**: The `git` binary must be installed and available in your system's `PATH`.
-* **Runtime**: .NET 10 SDK is required for building and running the CLI. If running the CLI as a dotnet tool, only the .NET runtime is required.
+* **Runtime**: .NET 10 or .NET 11 SDK is required for building; if running the CLI as a dotnet tool, only the corresponding .NET runtime is required.
 
 ### LLM Setup for License Detection
 To enable automatic license detection, you must provide an AI model configuration via CLI arguments (or the equivalent `DIFFTOJSON_*` environment variables, see below):
@@ -98,7 +98,7 @@ Alternatively, you can manually provide the license name using the `--license` f
 ## Installation
 
 ### As a .NET Tool
-If you have the .NET 10 Runtime installed, you can install the CLI as a dotnet tool from the NuGet Gallery.
+If you have the .NET 10 or .NET 11 Runtime installed, you can install the CLI as a dotnet tool from the NuGet Gallery.
 
 To install it, use:
 ```bash

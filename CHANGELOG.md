@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.8.0] - Unreleased
 
 ### Added
+- Multi-targeting for .NET 10 and .NET 11 across the library, CLI, and test projects; CI installs both SDKs and the packed tool package includes `net10.0` and `net11.0` variants.
 - `IFileSystem` (System.IO.Abstractions) injection across the capability cache, license analyzer, writers, and extraction run pipeline; `Program.cs` binds the real `FileSystem` in DI, replacing static `File`/`Directory` calls with testable file system abstractions.
 - `TestableIO.System.IO.Abstractions` (lib), `TestableIO.System.IO.Abstractions.Wrappers` (CLI), and `TestableIO.System.IO.Abstractions.TestingHelpers` (tests) packages.
 - `Meziantou.Analyzer` added to both src projects.

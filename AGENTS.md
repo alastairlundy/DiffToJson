@@ -1,10 +1,10 @@
 # AGENTS.md
 
 ## Project Overview
-A .NET 10 CLI tool that serializes Git commit diffs and messages into JSONL format, specifically for AI/ML training data preparation.
+A .NET CLI tool supporting .NET 10 and .NET 11 that serializes Git commit diffs and messages into JSONL format, specifically for AI/ML training data preparation.
 
 ## Technical Stack
-- **Framework**: .NET 10.0
+- **Framework**: .NET 10.0 and .NET 11.0 (multi-targeted)
 - **Key Libraries**:
   - `System.CommandLine`: CLI argument parsing.
   - `CliInvoke`: Execution of Git commands.
