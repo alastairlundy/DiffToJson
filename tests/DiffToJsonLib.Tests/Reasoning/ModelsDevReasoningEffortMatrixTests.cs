@@ -335,6 +335,65 @@ public class ModelsDevReasoningEffortMatrixTests
     }
 
     [Test]
+    public async Task CacheBackedMatrix_RefreshesSnapshot_WhenCacheTtlExpires()
+    {
+        MutableTimeProvider timeProvider = new(new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero));
+        StubFetcher fetcher = new(ReasoningFixtures.CreateCatalogJson(
+            new CatalogProvider("openai",
+            [
+                new CatalogModel("gpt-4o", true, "effort", ["low"])
+            ])));
+        ReasoningFixture fixture = ReasoningFixtures.CreateFixture(new MockFileSystem(), fetcher, timeProvider);
+
+        IReadOnlySet<ReasoningEffort> initial = await fixture.Matrix.GetSupportedReasoningValuesAsync("gpt-4o");
+        await Assert.That(initial.Contains(ReasoningEffort.Low)).IsTrue();
+        await Assert.That(initial.Contains(ReasoningEffort.High)).IsFalse();
+
+        fetcher.Payload = ReasoningFixtures.CreateCatalogJson(
+            new CatalogProvider("openai",
+            [
+                new CatalogModel("gpt-4o", true, "effort", ["high"])
+            ]));
+        timeProvider.Advance(TimeSpan.FromHours(25));
+
+        IReadOnlySet<ReasoningEffort> refreshed = await fixture.Matrix.GetSupportedReasoningValuesAsync("gpt-4o");
+
+        await Assert.That(fetcher.CallCount).IsEqualTo(2);
+        await Assert.That(refreshed.Contains(ReasoningEffort.High)).IsTrue();
+        await Assert.That(refreshed.Contains(ReasoningEffort.Low)).IsFalse();
+    }
+
+    [Test]
+    public async Task CacheBackedMatrix_RetriesAfterUnavailableNegativeTtlExpires()
+    {
+        MutableTimeProvider timeProvider = new(new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero));
+        FlakyFetcher fetcher = new(ReasoningFixtures.CreateCatalogJson(
+            new CatalogProvider("openai",
+            [
+                new CatalogModel("gpt-4o", true, "effort", ["low"])
+            ])));
+        ReasoningFixture fixture = ReasoningFixtures.CreateFixture(new MockFileSystem(), fetcher, timeProvider);
+
+        ReasoningOptionsResult unavailable = await fixture.Matrix.GetChatOptionsAsync(
+            ReasoningEffort.Low, "openai", "gpt-4o");
+
+        await Assert.That(unavailable.Status).IsEqualTo(CacheStatus.Unavailable);
+        await Assert.That(unavailable.Options.Reasoning).IsNull();
+        await Assert.That(fetcher.CallCount).IsEqualTo(1);
+
+        fetcher.Fail = false;
+        timeProvider.Advance(TimeSpan.FromMinutes(6));
+
+        ReasoningOptionsResult recovered = await fixture.Matrix.GetChatOptionsAsync(
+            ReasoningEffort.Low, "openai", "gpt-4o");
+
+        await Assert.That(recovered.Status).IsEqualTo(CacheStatus.Fresh);
+        await Assert.That(fetcher.CallCount).IsEqualTo(2);
+        await Assert.That(recovered.Options.Reasoning).IsNotNull();
+        await Assert.That(recovered.Options.Reasoning.Effort).IsEqualTo(MeaiReasoningEffort.Low);
+    }
+
+    [Test]
     public async Task CacheBackedMatrix_GetSupportedReasoningValuesAsync_LoadsCatalogFromCache()
     {
         MockFileSystem fileSystem = new();

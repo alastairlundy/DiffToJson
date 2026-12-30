@@ -42,7 +42,6 @@
 
     <ItemGroup>
       <InternalsVisibleTo Include="DiffToJsonLib.Tests" />
-      <InternalsVisibleTo Include="diff-to-json" />
     </ItemGroup>
 
     <ItemGroup>

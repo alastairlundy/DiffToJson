@@ -75,11 +75,14 @@ internal static class ReasoningFixtures
     public static ReasoningFixture CreateFixture(byte[] catalogJson) =>
         CreateFixture(new MockFileSystem(), new StubFetcher(catalogJson));
 
-    public static ReasoningFixture CreateFixture(MockFileSystem fileSystem, IFetcher fetcher)
+    public static ReasoningFixture CreateFixture(
+        MockFileSystem fileSystem, IFetcher fetcher, TimeProvider? timeProvider = null)
     {
         ServiceCollection services = new();
         services.AddSingleton<IFileSystem>(fileSystem);
         services.AddSingleton<IFetcher>(fetcher);
+        if (timeProvider is not null)
+            services.AddSingleton<TimeProvider>(timeProvider);
         services.AddDiffToJson();
 
         IReasoningEffortMatrix matrix = services.BuildServiceProvider()
@@ -91,13 +94,40 @@ internal static class ReasoningFixtures
 
 internal sealed class StubFetcher(byte[] payload) : IFetcher
 {
+    public byte[] Payload { get; set; } = payload;
+
     public int CallCount { get; private set; }
 
     public Task<byte[]> FetchApiJsonAsync(CancellationToken cancellationToken = default)
     {
         CallCount++;
+        return Task.FromResult(Payload);
+    }
+}
+
+internal sealed class FlakyFetcher(byte[] payload) : IFetcher
+{
+    public bool Fail { get; set; } = true;
+
+    public int CallCount { get; private set; }
+
+    public Task<byte[]> FetchApiJsonAsync(CancellationToken cancellationToken = default)
+    {
+        CallCount++;
+        if (Fail)
+            throw new HttpRequestException("Network unavailable");
+
         return Task.FromResult(payload);
     }
+}
+
+internal sealed class MutableTimeProvider(DateTimeOffset utcNow) : TimeProvider
+{
+    private DateTimeOffset _utcNow = utcNow;
+
+    public override DateTimeOffset GetUtcNow() => _utcNow;
+
+    public void Advance(TimeSpan duration) => _utcNow += duration;
 }
 
 internal sealed class ThrowingFetcher : IFetcher

@@ -67,8 +67,8 @@ internal sealed class ModelsDevReasoningEffortMatrix : IReasoningEffortMatrix
 
     private readonly CapabilityCache _cache;
 
-    // Catalog captured on the first async query. Helper methods read only this snapshot
-    // and never wait on cache I/O.
+    // Latest catalog snapshot captured from the capability cache. Reused while the cache
+    // keeps returning the same in-memory result, and replaced once the cache TTL expires.
     private volatile CatalogSnapshot? _loaded;
 
     internal ModelsDevReasoningEffortMatrix(CapabilityCache cache)
@@ -96,12 +96,13 @@ internal sealed class ModelsDevReasoningEffortMatrix : IReasoningEffortMatrix
 
     private async Task<CatalogSnapshot> EnsureCatalogLoadedAsync(CancellationToken cancellationToken)
     {
+        CapabilityCacheResult result = await _cache.GetProviderInfosAsync(cancellationToken).ConfigureAwait(false);
+
         CatalogSnapshot? loaded = _loaded;
-        if (loaded is not null)
+        if (loaded is not null && loaded.IsFor(result))
             return loaded;
 
-        CapabilityCacheResult result = await _cache.GetProviderInfosAsync(cancellationToken).ConfigureAwait(false);
-        CatalogSnapshot captured = new(result.Providers ?? [], result.Status);
+        CatalogSnapshot captured = new(result);
         _loaded = captured;
         return captured;
     }
@@ -314,7 +315,7 @@ internal sealed class ModelsDevReasoningEffortMatrix : IReasoningEffortMatrix
         }
     }
 
-    private static void BuildBudgetChatOptions(ChatOptions options, ReasoningEffort effort)
+    internal static void BuildBudgetChatOptions(ChatOptions options, ReasoningEffort effort)
     {
         if (effort == ReasoningEffort.Off)
         {
@@ -408,13 +409,16 @@ internal sealed class ModelsDevReasoningEffortMatrix : IReasoningEffortMatrix
     /// its model-variant index on first use and reuses it; concurrent first callers
     /// may build the same index twice.
     /// </summary>
-    private sealed class CatalogSnapshot(AIProviderInfo[] providers, CacheStatus status)
+    private sealed class CatalogSnapshot(CapabilityCacheResult result)
     {
+        private readonly CapabilityCacheResult _result = result;
         private volatile HashSet<string>? _variants;
 
-        public AIProviderInfo[] Providers { get; } = providers;
+        public AIProviderInfo[] Providers { get; } = result.Providers ?? [];
 
-        public CacheStatus Status { get; } = status;
+        public CacheStatus Status { get; } = result.Status;
+
+        public bool IsFor(CapabilityCacheResult candidate) => ReferenceEquals(_result, candidate);
 
         public HashSet<string> GetVariants()
         {

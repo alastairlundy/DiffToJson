@@ -26,14 +26,16 @@ public static class ServiceCollectionExtensions
     {
         /// <summary>
         /// Registers the capability cache and reasoning effort matrix as singletons.
-        /// Requires <see cref="IFileSystem"/> and uses <see cref="IFetcher"/> if registered.
+        /// Requires <see cref="IFileSystem"/> and uses <see cref="IFetcher"/> and
+        /// <see cref="TimeProvider"/> if registered.
         /// </summary>
         public IServiceCollection AddDiffToJson()
         {
             services.AddSingleton<CapabilityCache>(sp =>
                 new CapabilityCache(
                     sp.GetRequiredService<IFileSystem>(),
-                    fetcher: sp.GetService<IFetcher>()));
+                    fetcher: sp.GetService<IFetcher>(),
+                    timeProvider: sp.GetService<TimeProvider>()));
             services.AddSingleton<IReasoningEffortMatrix>(sp =>
                 new ModelsDevReasoningEffortMatrix(sp.GetRequiredService<CapabilityCache>()));
             return services;

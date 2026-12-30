@@ -168,14 +168,25 @@ public class ChatOptionsBuilderTests
     }
 
     [Test]
-    public async Task AnthropicBudget_BudgetNeverBelow1024()
+    public async Task AnthropicBudget_Low_Uses25PercentBudget()
     {
         ChatOptions result = (await GetOptionsAsync(ReasoningEffort.Low, "anthropic", "claude-opus-4-5")).Options;
 
         IDictionary<string, object>? thinking = result.AdditionalProperties["thinking"] as IDictionary<string, object>;
         long budgetTokens = (long)thinking["budget_tokens"];
-        await Assert.That(budgetTokens).IsGreaterThanOrEqualTo(1024);
         await Assert.That(budgetTokens).IsEqualTo(4000);
+    }
+
+    [Test]
+    public async Task AnthropicBudget_BudgetNeverBelow1024()
+    {
+        ChatOptions options = new() { MaxOutputTokens = 3000 };
+
+        ModelsDevReasoningEffortMatrix.BuildBudgetChatOptions(options, ReasoningEffort.Low);
+
+        IDictionary<string, object>? thinking = options.AdditionalProperties["thinking"] as IDictionary<string, object>;
+        long budgetTokens = (long)thinking["budget_tokens"];
+        await Assert.That(budgetTokens).IsEqualTo(1024);
     }
 
     // --- Anthropic Effort dispatch (new models) ---

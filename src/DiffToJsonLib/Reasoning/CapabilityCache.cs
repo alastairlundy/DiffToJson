@@ -26,6 +26,7 @@ internal sealed class CapabilityCache
 {
     private readonly IFileSystem _fileSystem;
     private readonly IFetcher _fetcher;
+    private readonly TimeProvider _timeProvider;
     private static readonly TimeSpan TimeToLive = TimeSpan.FromHours(24);
     private static readonly TimeSpan NegativeCacheTtl = TimeSpan.FromMinutes(5);
 
@@ -34,10 +35,15 @@ internal sealed class CapabilityCache
     private CapabilityCacheResult? _memoryResult;
     private DateTimeOffset _memoryResultTime;
 
-    public CapabilityCache(IFileSystem fileSystem, string? cacheDirectory = null, IFetcher? fetcher = null)
+    public CapabilityCache(
+        IFileSystem fileSystem,
+        string? cacheDirectory = null,
+        IFetcher? fetcher = null,
+        TimeProvider? timeProvider = null)
     {
         _fileSystem = fileSystem;
         _fetcher = fetcher ?? new HttpClientFetcher();
+        _timeProvider = timeProvider ?? TimeProvider.System;
         _cacheDirectory = cacheDirectory ?? Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "difftojson",
@@ -46,7 +52,7 @@ internal sealed class CapabilityCache
 
     public async Task<CapabilityCacheResult> GetProviderInfosAsync(CancellationToken cancellationToken = default)
     {
-        DateTimeOffset now = DateTimeOffset.UtcNow;
+        DateTimeOffset now = _timeProvider.GetUtcNow();
 
         lock (_memoryLock)
         {
@@ -83,9 +89,10 @@ internal sealed class CapabilityCache
                 throw new InvalidOperationException("Fetched capability payload deserialized to null.");
             }
 
+            DateTimeOffset completedAt = _timeProvider.GetUtcNow();
             await SaveToCache(bytes).ConfigureAwait(false);
-            await SaveFetchTimestamp(DateTimeOffset.UtcNow).ConfigureAwait(false);
-            return StoreInMemory(new CapabilityCacheResult(parsed, CacheStatus.Fresh), DateTimeOffset.UtcNow);
+            await SaveFetchTimestamp(completedAt).ConfigureAwait(false);
+            return StoreInMemory(new CapabilityCacheResult(parsed, CacheStatus.Fresh), completedAt);
         }
         catch (OperationCanceledException)
         {
