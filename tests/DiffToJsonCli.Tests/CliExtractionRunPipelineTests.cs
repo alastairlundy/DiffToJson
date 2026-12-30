@@ -1,7 +1,6 @@
 using DiffToJsonLib.Training;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Compliance.Redaction;
-using ModelsDotDevSharp;
 using ReasoningEffort = DiffToJsonLib.Reasoning.ReasoningEffort;
 
 namespace DiffToJsonCli.Tests;
@@ -75,58 +74,6 @@ public sealed class CliExtractionRunPipelineTests
             CallCount++;
             CapturedFile = licenseFile;
             return Task.FromResult(Result);
-        }
-    }
-
-    private sealed class FakeEffortMatrix : IReasoningEffortMatrix
-    {
-        public IReadOnlySet<ReasoningEffort> Supported { get; set; } =
-            new HashSet<ReasoningEffort> { ReasoningEffort.Auto };
-        public int CallCount { get; private set; }
-        public CacheStatus Status { get; set; } = CacheStatus.Fresh;
-        public int CacheStatusCallCount { get; private set; }
-        public string? CapturedModel { get; private set; }
-
-        public IReadOnlySet<ReasoningEffort> GetSupportedReasoningValues(string model)
-        {
-            CallCount++;
-            CapturedModel = model;
-            return Supported;
-        }
-
-        public Task<IReadOnlySet<ReasoningEffort>> GetSupportedReasoningValuesAsync(
-            string model, CancellationToken cancellationToken = default)
-        {
-            // Delegates to the sync member so CallCount/CapturedModel assertions
-            // keep working for both query paths.
-            return Task.FromResult(GetSupportedReasoningValues(model));
-        }
-
-        public bool ProducesReasoningOnAuto(string model) => false;
-
-        public AIModelReasoningOptionType? GetReasoningType(string model, string provider) => null;
-
-        public Task<CacheStatus> GetCacheStatusAsync(CancellationToken cancellationToken = default)
-        {
-            CacheStatusCallCount++;
-            return Task.FromResult(Status);
-        }
-    }
-
-    private sealed class FakeChatOptionsBuilder : IChatOptionsBuilder
-    {
-        public int CallCount { get; private set; }
-        public ReasoningEffort CapturedEffort { get; private set; }
-        public string? CapturedProvider { get; private set; }
-        public string? CapturedModel { get; private set; }
-
-        public ChatOptions BuildChatOptions(ReasoningEffort reasoningEffort, string provider, string model)
-        {
-            CallCount++;
-            CapturedEffort = reasoningEffort;
-            CapturedProvider = provider;
-            CapturedModel = model;
-            return new ChatOptions();
         }
     }
 
@@ -210,8 +157,7 @@ public sealed class CliExtractionRunPipelineTests
     private sealed record TestSeams(
         FakeCommitParser Parser,
         FakeLicenseAnalyzer License,
-        FakeEffortMatrix Matrix,
-        FakeChatOptionsBuilder ChatOptions,
+        FakeReasoningEffortMatrix Matrix,
         FakeRawWriter RawWriter,
         FakeTrainingWriter TrainingWriter);
 
@@ -220,8 +166,7 @@ public sealed class CliExtractionRunPipelineTests
         return new TestSeams(
             new FakeCommitParser(),
             new FakeLicenseAnalyzer(),
-            new FakeEffortMatrix(),
-            new FakeChatOptionsBuilder(),
+            new FakeReasoningEffortMatrix(),
             new FakeRawWriter(),
             new FakeTrainingWriter());
     }
@@ -234,7 +179,6 @@ public sealed class CliExtractionRunPipelineTests
             seams.Parser,
             seams.License,
             seams.Matrix,
-            seams.ChatOptions,
             new TrainingExampleBuilder(policy, new DisabledAssistantMessageGenerator()),
             seams.RawWriter,
             seams.TrainingWriter,
@@ -425,7 +369,14 @@ public sealed class CliExtractionRunPipelineTests
             await Assert.That(caught.Message.Contains("opt-model")).IsTrue();
             await Assert.That(caught.Message.Contains("env-provider")).IsFalse();
             await Assert.That(caught.Message.Contains("env-model")).IsFalse();
-            await Assert.That(seams.Matrix.CapturedModel).IsEqualTo("opt-model");
+            await Assert.That(seams.Matrix.GetChatOptionsCallCount).IsEqualTo(1);
+            await Assert.That(seams.Matrix.GetSupportedReasoningValuesCallCount).IsEqualTo(1);
+            await Assert.That(string.Join(",", seams.Matrix.CallOrder))
+                .IsEqualTo("GetChatOptionsAsync,GetSupportedReasoningValuesAsync");
+            await Assert.That(seams.Matrix.CapturedEffort).IsEqualTo(ReasoningEffort.High);
+            await Assert.That(seams.Matrix.CapturedProvider).IsEqualTo("opt-provider");
+            await Assert.That(seams.Matrix.CapturedChatOptionsModel).IsEqualTo("opt-model");
+            await Assert.That(seams.Matrix.CapturedSupportedValuesModel).IsEqualTo("opt-model");
         }
         finally
         {
@@ -904,6 +855,14 @@ public sealed class CliExtractionRunPipelineTests
             await Assert.That(caught.Message.Contains("test-model")).IsTrue();
             await Assert.That(caught.Message.Contains("Supported values:")).IsTrue();
             await Assert.That(caught.Message.Contains("auto")).IsTrue();
+            await Assert.That(seams.Matrix.GetChatOptionsCallCount).IsEqualTo(1);
+            await Assert.That(seams.Matrix.GetSupportedReasoningValuesCallCount).IsEqualTo(1);
+            await Assert.That(string.Join(",", seams.Matrix.CallOrder))
+                .IsEqualTo("GetChatOptionsAsync,GetSupportedReasoningValuesAsync");
+            await Assert.That(seams.Matrix.CapturedEffort).IsEqualTo(ReasoningEffort.High);
+            await Assert.That(seams.Matrix.CapturedProvider).IsEqualTo("test-provider");
+            await Assert.That(seams.Matrix.CapturedChatOptionsModel).IsEqualTo("test-model");
+            await Assert.That(seams.Matrix.CapturedSupportedValuesModel).IsEqualTo("test-model");
         }
         finally
         {
@@ -973,10 +932,10 @@ public sealed class CliExtractionRunPipelineTests
             await Assert.That(seams.TrainingWriter.CallCount).IsEqualTo(0);
             await Assert.That(seams.RawWriter.Written.Count).IsEqualTo(2);
 
-            // Capability cache stays lazy on raw runs.
-            await Assert.That(seams.Matrix.CallCount).IsEqualTo(0);
-            await Assert.That(seams.Matrix.CacheStatusCallCount).IsEqualTo(0);
-            await Assert.That(seams.ChatOptions.CallCount).IsEqualTo(0);
+            // Raw runs make no reasoning calls.
+            await Assert.That(seams.Matrix.GetChatOptionsCallCount).IsEqualTo(0);
+            await Assert.That(seams.Matrix.GetSupportedReasoningValuesCallCount).IsEqualTo(0);
+            await Assert.That(seams.Matrix.TotalCallCount).IsEqualTo(0);
         }
         finally
         {
@@ -1012,10 +971,10 @@ public sealed class CliExtractionRunPipelineTests
             await Assert.That(seams.RawWriter.CallCount).IsEqualTo(0);
             await Assert.That(seams.TrainingWriter.Written.Count).IsEqualTo(2);
 
-            // Non-LLM training never pays for capability-cache I/O.
-            await Assert.That(seams.Matrix.CallCount).IsEqualTo(0);
-            await Assert.That(seams.Matrix.CacheStatusCallCount).IsEqualTo(0);
-            await Assert.That(seams.ChatOptions.CallCount).IsEqualTo(0);
+            // Non-LLM training makes no reasoning calls.
+            await Assert.That(seams.Matrix.GetChatOptionsCallCount).IsEqualTo(0);
+            await Assert.That(seams.Matrix.GetSupportedReasoningValuesCallCount).IsEqualTo(0);
+            await Assert.That(seams.Matrix.TotalCallCount).IsEqualTo(0);
         }
         finally
         {
@@ -1184,6 +1143,12 @@ public sealed class CliExtractionRunPipelineTests
                 p.Phase == RunPhase.Warning &&
                 p.Message.Contains("--redaction none") &&
                 p.Message.Contains("PII"))).IsTrue();
+            // Status defaults to Fresh, so no cache warning accompanies the PII warning.
+            await Assert.That(seen.Exists(p =>
+                p.Phase == RunPhase.Warning &&
+                p.Message.Contains("capability data"))).IsFalse();
+            await Assert.That(seams.Matrix.GetChatOptionsCallCount).IsEqualTo(1);
+            await Assert.That(seams.Matrix.GetSupportedReasoningValuesCallCount).IsEqualTo(0);
         }
         finally
         {
@@ -1224,7 +1189,10 @@ public sealed class CliExtractionRunPipelineTests
             }
 
             await Assert.That(caught).IsNotNull();
-            await Assert.That(seams.Matrix.CacheStatusCallCount).IsEqualTo(1);
+            await Assert.That(seams.Matrix.GetChatOptionsCallCount).IsEqualTo(1);
+            await Assert.That(seams.Matrix.GetSupportedReasoningValuesCallCount).IsEqualTo(0);
+            await Assert.That(string.Join(",", seams.Matrix.CallOrder))
+                .IsEqualTo("GetChatOptionsAsync");
             await Assert.That(seen.Exists(p =>
                 p.Phase == RunPhase.Warning &&
                 p.Message.Contains("capability data unavailable"))).IsTrue();
@@ -1266,6 +1234,8 @@ public sealed class CliExtractionRunPipelineTests
             }
 
             await Assert.That(caught).IsNotNull();
+            await Assert.That(seams.Matrix.GetChatOptionsCallCount).IsEqualTo(1);
+            await Assert.That(seams.Matrix.GetSupportedReasoningValuesCallCount).IsEqualTo(0);
             await Assert.That(seen.Exists(p =>
                 p.Phase == RunPhase.Warning &&
                 p.Message.Contains("capability data is stale"))).IsTrue();
