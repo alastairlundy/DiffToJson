@@ -47,7 +47,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Explicit `ExitCode` mapping for pipeline outcomes and cancellation.
 - Reasoning effort matrix entries exposed through `IReasoningEffortMatrix` / `ReasoningEffortMatrix`.
 - Prompt placeholder vocabulary widened to five placeholders.
-- New `DiffToJsonCli.Tests` project covering pipeline precedence, gates, fallback, effort, dispatch, phases, facts, cancellation and exit codes; added to the solution and CI workflow.
+- New `DiffToJsonCli.Tests` project covering pipeline precedence, gates, fallback, effort, dispatch, phases, facts, cancellation, and exit codes; added to the solution and CI workflow.
 
 ### Changed
 - Updated CliInvoke to 3.0.3 (3.0.0 is affected by [GHSA-h4rx-7jm8-fr3g](https://github.com/alastairlundy/CliInvoke/security/advisories/GHSA-h4rx-7jm8-fr3g)), but DiffToJson never invokes a runner, so the vulnerable code path is unreachable

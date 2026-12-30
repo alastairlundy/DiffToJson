@@ -10,7 +10,7 @@ The project is a CLI tool intended for high-performance serialization of Git dif
 We will use **Native AOT (Ahead-Of-Time)** publishing.
 
 ## Rationale
-1. **Performance:** Native AOT produces a self-contained executable with significantly faster startup times compared to JIT (Just-In-Time) compilation.
+1. **Performance:** Native AOT produces a self-contained executable with faster startup times than JIT (Just-In-Time) compilation.
 2. **Distribution:** Users can run the tool as a single binary without needing to install the .NET SDK or Runtime.
 3. **Efficiency:** Reduced memory footprint during execution.
 

@@ -1,7 +1,7 @@
 # AI Contribution Policy
 
 ## Purpose
-This project leverages AI to accelerate development while ensuring that engineering judgment and human accountability remain paramount. We aim to prevent the erosion of code quality and maintain a clear audit trail of how logic is synthesized.
+This project uses AI to accelerate development while keeping engineering judgment and human accountability central. We aim to prevent code quality from declining and to maintain a clear audit trail of how logic is produced.
 
 ## 1. Accountability & Integrity
 The human contributor is the **Author of Record**. You are responsible for:
