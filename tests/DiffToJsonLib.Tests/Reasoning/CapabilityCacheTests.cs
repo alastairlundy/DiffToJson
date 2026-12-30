@@ -38,6 +38,26 @@ public class CapabilityCacheTests
     }
 
     [Test]
+    public async Task DiskCacheHit_StoresFetchTimeInMemory_ExpiresAfterDiskTtl()
+    {
+        StubFetcher fetcher = new(FixtureBytes);
+        DateTimeOffset baseTime = new(2026, 1, 1, 12, 0, 0, TimeSpan.Zero);
+        MutableTimeProvider timeProvider = new(baseTime);
+        ReasoningFixture fixture = ReasoningFixtures.CreateFixture(new MockFileSystem(), fetcher, timeProvider);
+        fixture.SeedCache(FixtureBytes, baseTime.AddHours(-23));
+
+        ReasoningOptionsResult first = await GetResultAsync(fixture.Matrix);
+        await Assert.That(first.Status).IsEqualTo(CacheStatus.Fresh);
+        await Assert.That(fetcher.CallCount).IsEqualTo(0);
+
+        timeProvider.Advance(TimeSpan.FromHours(2));
+
+        ReasoningOptionsResult second = await GetResultAsync(fixture.Matrix);
+        await Assert.That(second.Status).IsEqualTo(CacheStatus.Fresh);
+        await Assert.That(fetcher.CallCount).IsEqualTo(1);
+    }
+
+    [Test]
     public async Task ExpiredCache_ReFetches_ReturnsFresh()
     {
         StubFetcher fetcher = new(FixtureBytes);

@@ -67,14 +67,13 @@ internal sealed class CapabilityCache
         }
 
         DateTimeOffset? fetchTime = TryLoadFetchTimestamp();
-        bool diskFresh = fetchTime.HasValue && now - fetchTime.Value < TimeToLive;
 
-        if (diskFresh)
+        if (fetchTime is { } diskFetchTime && now - diskFetchTime < TimeToLive)
         {
             AIProviderInfo[]? cached = TryLoadFromCache();
             if (cached is not null)
             {
-                return StoreInMemory(new CapabilityCacheResult(cached, CacheStatus.Fresh), now);
+                return StoreInMemory(new CapabilityCacheResult(cached, CacheStatus.Fresh), diskFetchTime);
             }
             // A fresh timestamp with a missing or corrupt payload falls through to the fetch below.
         }
