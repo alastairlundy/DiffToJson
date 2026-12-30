@@ -22,7 +22,7 @@ using ModelsDotDevSharp.Contexts;
 
 namespace DiffToJsonLib.Reasoning;
 
-public sealed class CapabilityCache
+internal sealed class CapabilityCache
 {
     private readonly IFileSystem _fileSystem;
     private readonly IFetcher _fetcher;
@@ -70,7 +70,7 @@ public sealed class CapabilityCache
             {
                 return StoreInMemory(new CapabilityCacheResult(cached, CacheStatus.Fresh), now);
             }
-            // Fresh timestamp but missing/corrupt payload: fall through to fetch.
+            // A fresh timestamp with a missing or corrupt payload falls through to the fetch below.
         }
 
         try

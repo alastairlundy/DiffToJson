@@ -75,7 +75,7 @@ public sealed class ModelsDevReasoningEffortMatrix : IReasoningEffortMatrix
     // first probe they see the empty catalog and fall back to auto-only / null model.
     private volatile CatalogSnapshot? _loaded;
 
-    public ModelsDevReasoningEffortMatrix(CapabilityCache cache)
+    internal ModelsDevReasoningEffortMatrix(CapabilityCache cache)
     {
         _cache = cache;
     }
