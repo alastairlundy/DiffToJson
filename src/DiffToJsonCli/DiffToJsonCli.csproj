@@ -27,33 +27,16 @@
 This can be useful for preparing git commit diffs and message data for training AI/ML models or similar use cases.</Description>
     <Copyright>Copyright (c) Alastair Lundy 2026</Copyright>
     <PackageTags>git, diff, commit, JSONL, JSON</PackageTags>
-    <PackageReleaseNotes># Changes since 0.7.0
+    <PackageReleaseNotes># Changes since 0.8.0
 
-## Added
-- File access in the library now goes through an injectable file system, so tests can run without touching the real file system.
-- After the models.dev catalog loads, reading supported reasoning values no longer waits on a network request.
-
-## Changed
-- `RunInputs` is replaced by `RawValue`, `RunRawInput`, and `RunTrainingInput`.
-- Reasoning effort mapping is now documented and tested. OpenAI-style providers map `auto` and `on` to `medium`, and send `none` for `off`. Anthropic Effort models omit the property for `auto` and `on`, and send `reasoning_effort: off` for `off`.
-- Extraction uses less memory during JSONL writing, PII redaction, prompt substitution, and git log parsing.
-- Updated dependencies, including `CliInvoke` 3.2.0-beta.1, `Anthropic` 13.13.0, `Microsoft.Extensions.AI` packages 11.0.1, `Microsoft.Extensions.DependencyInjection` 11.0.0, `System.CommandLine` 3.0.0, and `TUnit` 1.87.12.
-
-## Removed
-- Removed the old hardcoded `ReasoningEffortMatrix`. Supported reasoning values now come from the models.dev catalog, with a small manual exception for MiniMax M-series models and `deepseek-chat`.
-
-## Fixed
-- Built-in prompt presets failed to load because placeholder names were parsed as empty. The placeholder pattern now captures names correctly.
-- Provider ids are now lowercased in a culture-safe way, so they resolve correctly in cultures such as Turkish.
-
-## Security
-- The publish-nuget workflow now pins GitHub-owned actions by hash.
-- `SECURITY.md` now documents dependency advisories.
+### Changed
+- Runtime dependencies: `CliInvoke` and `CliInvoke.Core` 3.2.0-beta.1 to 3.2.1; `Anthropic` 13.14.0 to 13.25.0; `Microsoft.Extensions.AI.Abstractions`, `Microsoft.Extensions.AI.OpenAI`, and `Microsoft.Extensions.Compliance.Redaction` 11.0.1 to 11.1.0; `ModelsDotDevSharp` 0.2.0 to 0.5.0; `Microsoft.Extensions.DependencyInjection` 11.0.0 to 11.0.1; `OllamaSharp` 5.5.2 to 5.5.7; `Kevlar` 1.5.1 to 1.5.2; `System.CommandLine` 3.0.0 to 3.0.1; `Meziantou.Analyzer` 3.0.342 to 3.0.367; `TestableIO.System.IO.Abstractions`, `TestableIO.System.IO.Abstractions.Wrappers`, and `TestableIO.System.IO.Abstractions.TestingHelpers` 23.1.0 to 23.1.1.
+- Testing dependencies: `FsCheck` 3.6.0 to 3.6.1; `TUnit` 1.87.12 to 1.96.0.
 </PackageReleaseNotes>
-    <Version>0.8.0</Version>
-    <PackageVersion>0.8.0</PackageVersion>
-    <AssemblyVersion>0.8.0.0</AssemblyVersion>
-    <FileVersion>0.8.0.0</FileVersion>
+    <Version>0.9.0</Version>
+    <PackageVersion>0.9.0</PackageVersion>
+    <AssemblyVersion>0.9.0.0</AssemblyVersion>
+    <FileVersion>0.9.0.0</FileVersion>
   </PropertyGroup>
 
   <PropertyGroup>

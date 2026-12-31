@@ -279,7 +279,7 @@ When capability data is unavailable (offline, models.dev unreachable), the CLI p
 
 If the value is invalid or unsupported for the given `--model-id`, the CLI exits with an error listing the supported values (see [Cross-Option Rules](#cross-option-rules)). `auto` keeps the default `MaxOutputTokens` behavior (16,000 when the model produces reasoning on `auto`, else 8,000).
 
-For **Effort**-type models the selected value is translated to each provider's wire format: on OpenAI-style providers `auto`/`on` are sent as `medium` and `off` is sent as an explicit `none`, while `low`, `medium`, and `high` pass through and `xhigh`/`max` are sent as `extraHigh`. On Anthropic Effort models `auto`/`on` omit the property so the provider default applies, `off` is sent as `reasoning_effort: off`, and `low` through `max` (including `xhigh`) pass through verbatim.
+For **Effort**-type models the selected value is translated to each provider's wire format. On OpenAI-style providers `auto`/`on` are sent as `medium` and `off` is sent as an explicit `none`, while `low`, `medium`, and `high` pass through and `xhigh`/`max` are sent as `extraHigh`. On Anthropic Effort models `auto`/`on` omit the property so the provider default applies, `off` is sent as `reasoning_effort: off`, and `low` through `max` (including `xhigh`) pass through verbatim.
 
 ## How to Build
 
@@ -305,7 +305,7 @@ Replace `[runtime-identifier]` with the appropriate RID for your platform (e.g.,
 ## Technical Details
 
 ### PII Redaction
-The tool uses a regex-based approach to detect and redact email addresses (bare addresses and `<name@domain>` forms, replaced with `REDACTED`) within commit messages and/or diffs, depending on the `--redaction` tier, to help prevent the leaking of personally identifiable information (PII). LLM-generated assistant text is additionally always redacted. Due to the nature of regex, this is a best-effort implementation and does not guarantee 100% redaction.
+The tool uses a regex-based approach to detect and redact email addresses within commit messages and/or diffs, depending on the `--redaction` tier. It matches bare addresses and `<name@domain>` forms, replacing them with `REDACTED`, to help prevent the leaking of personally identifiable information (PII). LLM-generated assistant text is also always redacted. Regex is a best-effort implementation and does not guarantee 100% redaction.
 For sensitive git email addresses, always conduct a human review. 
 
 ### License Detection Logic
