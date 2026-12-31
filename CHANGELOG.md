@@ -13,7 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added offline payload-compatibility regression tests for ModelsDotDevSharp 0.5.0 string-enum deserialization, capability cache loading, and async reasoning matrix derivation via `GetSupportedReasoningValuesAsync` and `GetChatOptionsAsync`.
 
 ### Fixed
-- Corrected the `0.8.0` release date in this changelog to `2026-11-24` to match the `0.8.0` tag.
+- Corrected the `0.8.0` release date to `2026-11-24` to match the `0.8.0` tag.
 
 ## [0.8.0] - 2026-11-24
 
