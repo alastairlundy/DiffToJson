@@ -12,7 +12,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Testing dependencies: `FsCheck` 3.6.0 to 3.6.1; `TUnit` 1.87.12 to 1.96.0.
 - Added offline payload-compatibility regression tests for ModelsDotDevSharp 0.5.0 string-enum deserialization and the capability cache.
 
-## [0.8.0] - 2026-11-11
+## [0.8.0] - 2026-11-24
 
 ### Added
 - Multi-targeting for .NET 10 and .NET 11 across the library, CLI, and test projects; CI installs both SDKs and the packed tool package includes `net10.0` and `net11.0` variants.

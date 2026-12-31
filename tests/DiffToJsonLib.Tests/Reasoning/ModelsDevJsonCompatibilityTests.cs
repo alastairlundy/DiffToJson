@@ -4,6 +4,7 @@ using System.Text.Json;
 using DiffToJsonLib.Reasoning;
 using ModelsDotDevSharp;
 using ModelsDotDevSharp.Contexts;
+using MeAiReasoningEffort = Microsoft.Extensions.AI.ReasoningEffort;
 using ReasoningEffort = DiffToJsonLib.Reasoning.ReasoningEffort;
 
 namespace DiffToJsonLib.Tests.Reasoning;
@@ -99,25 +100,24 @@ public class ModelsDevJsonCompatibilityTests
         await Assert.That(result.Providers.Length).IsEqualTo(1);
         await Assert.That(result.Providers[0].Id).IsEqualTo(ProviderId);
 
-        ModelsDevReasoningEffortMatrix matrix = new(result.Providers);
+        ModelsDevReasoningEffortMatrix matrix = new(cache);
 
-        await Assert.That(matrix.GetReasoningType(ModelId, ProviderId))
-            .IsEqualTo(AIModelReasoningOptionType.Effort);
-
-        IReadOnlySet<ReasoningEffort> supported = matrix.GetSupportedReasoningValues(ModelId, ProviderId);
+        IReadOnlySet<ReasoningEffort> supported = await matrix.GetSupportedReasoningValuesAsync(ModelId);
         await Assert.That(supported.Count).IsEqualTo(4);
         await Assert.That(supported.Contains(ReasoningEffort.Auto)).IsTrue();
         await Assert.That(supported.Contains(ReasoningEffort.Low)).IsTrue();
         await Assert.That(supported.Contains(ReasoningEffort.Medium)).IsTrue();
         await Assert.That(supported.Contains(ReasoningEffort.High)).IsTrue();
-        await Assert.That(matrix.ProducesReasoningOnAuto(ModelId, ProviderId)).IsTrue();
-    }
 
-    private sealed class ThrowingFetcher : IFetcher
-    {
-        public Task<byte[]> FetchApiJsonAsync(CancellationToken cancellationToken = default)
-        {
-            throw new HttpRequestException("Network unavailable");
-        }
+        ReasoningOptionsResult highOptions =
+            await matrix.GetChatOptionsAsync(ReasoningEffort.High, ProviderId, ModelId);
+        await Assert.That(highOptions.Status).IsEqualTo(CacheStatus.Fresh);
+        await Assert.That(highOptions.Options.Reasoning).IsNotNull();
+        await Assert.That(highOptions.Options.Reasoning!.Effort).IsEqualTo(MeAiReasoningEffort.High);
+
+        ReasoningOptionsResult autoOptions =
+            await matrix.GetChatOptionsAsync(ReasoningEffort.Auto, ProviderId, ModelId);
+        await Assert.That(autoOptions.Status).IsEqualTo(CacheStatus.Fresh);
+        await Assert.That(autoOptions.Options.MaxOutputTokens).IsEqualTo(16_000);
     }
 }
