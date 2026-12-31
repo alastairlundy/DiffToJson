@@ -5,7 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [0.8.0] - Unreleased
+## [0.9.0] - Unreleased
+
+### Changed
+- Runtime dependencies: `CliInvoke` and `CliInvoke.Core` 3.2.0-beta.1 to 3.2.1; `Anthropic` 13.14.0 to 13.25.0; `Microsoft.Extensions.AI.Abstractions`, `Microsoft.Extensions.AI.OpenAI`, and `Microsoft.Extensions.Compliance.Redaction` 11.0.1 to 11.1.0; `ModelsDotDevSharp` 0.2.0 to 0.5.0; `Microsoft.Extensions.DependencyInjection` 11.0.0 to 11.0.1; `OllamaSharp` 5.5.2 to 5.5.7; `Kevlar` 1.5.1 to 1.5.2; `System.CommandLine` 3.0.0 to 3.0.1; `Meziantou.Analyzer` 3.0.342 to 3.0.367; `TestableIO.System.IO.Abstractions`, `TestableIO.System.IO.Abstractions.Wrappers`, and `TestableIO.System.IO.Abstractions.TestingHelpers` 23.1.0 to 23.1.1.
+- Testing dependencies: `FsCheck` 3.6.0 to 3.6.1; `TUnit` 1.87.12 to 1.96.0.
+- Added offline payload-compatibility regression tests for ModelsDotDevSharp 0.5.0 string-enum deserialization and the capability cache.
+
+## [0.8.0] - 2026-11-11
 
 ### Added
 - Multi-targeting for .NET 10 and .NET 11 across the library, CLI, and test projects; CI installs both SDKs and the packed tool package includes `net10.0` and `net11.0` variants.
