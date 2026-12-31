@@ -1,8 +1,5 @@
 using DiffToJsonLib.Training;
-using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Compliance.Redaction;
-using ModelsDotDevSharp;
-using ReasoningEffort = DiffToJsonLib.Reasoning.ReasoningEffort;
 
 namespace DiffToJsonCli.Tests;
 
@@ -53,29 +50,6 @@ public sealed class ExitCodeMappingTests
             Task.FromResult<string?>("MIT");
     }
 
-    private sealed class FakeEffortMatrix : IReasoningEffortMatrix
-    {
-        public IReadOnlySet<ReasoningEffort> GetSupportedReasoningValues(string model) =>
-            new HashSet<ReasoningEffort> { ReasoningEffort.Auto };
-
-        public Task<IReadOnlySet<ReasoningEffort>> GetSupportedReasoningValuesAsync(
-            string model, CancellationToken cancellationToken = default) =>
-            Task.FromResult(GetSupportedReasoningValues(model));
-
-        public bool ProducesReasoningOnAuto(string model) => false;
-
-        public AIModelReasoningOptionType? GetReasoningType(string model, string provider) => null;
-
-        public Task<CacheStatus> GetCacheStatusAsync(CancellationToken cancellationToken = default) =>
-            Task.FromResult(CacheStatus.Fresh);
-    }
-
-    private sealed class FakeChatOptionsBuilder : IChatOptionsBuilder
-    {
-        public ChatOptions BuildChatOptions(ReasoningEffort reasoningEffort, string provider, string model) =>
-            new();
-    }
-
     private sealed class FakeRawWriter : IDiffJsonFileWriter
     {
         public async Task WriteToJsonFileAsync(
@@ -105,8 +79,7 @@ public sealed class ExitCodeMappingTests
             new FileSystem(),
             parser,
             new FakeLicenseAnalyzer(),
-            new FakeEffortMatrix(),
-            new FakeChatOptionsBuilder(),
+            new FakeReasoningEffortMatrix(),
             new TrainingExampleBuilder(policy, new DisabledAssistantMessageGenerator()),
             new FakeRawWriter(),
             new FakeTrainingWriter(),

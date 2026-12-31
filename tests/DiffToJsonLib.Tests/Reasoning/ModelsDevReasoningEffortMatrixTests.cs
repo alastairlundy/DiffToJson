@@ -1,95 +1,29 @@
 using System.IO.Abstractions.TestingHelpers;
 using DiffToJsonLib.Reasoning;
-using ModelsDotDevSharp;
+using Microsoft.Extensions.AI;
+using MeaiReasoningEffort = Microsoft.Extensions.AI.ReasoningEffort;
 using ReasoningEffort = DiffToJsonLib.Reasoning.ReasoningEffort;
 
 namespace DiffToJsonLib.Tests.Reasoning;
 
 public class ModelsDevReasoningEffortMatrixTests
 {
-    private static readonly string TestCacheDir = Path.Combine(
-        Path.GetTempPath(),
-        "difftojson-tests",
-        Guid.NewGuid().ToString("N"));
-
-    private static string CacheFilePath => Path.Combine(TestCacheDir, "api.json");
-
-    private static string TimestampFilePath => Path.Combine(TestCacheDir, "api-fetched.txt");
-
-    private static byte[] CreateMinimalProviderJson()
-    {
-        string json = """
-        {
-          "test-provider": {
-            "id": "test-provider",
-            "env": ["TEST_API_KEY"],
-            "npm": "@ai-sdk/openai-compatible",
-            "api": "https://api.test.com/v1",
-            "name": "Test Provider",
-            "doc": "https://docs.test.com",
-            "models": {}
-          }
-        }
-        """;
-        return System.Text.Encoding.UTF8.GetBytes(json);
-    }
-
-    private static readonly byte[] FixtureBytes = CreateMinimalProviderJson();
-
-    private sealed class ThrowingFetcher : IFetcher
-    {
-        public Task<byte[]> FetchApiJsonAsync(CancellationToken cancellationToken = default)
-        {
-            throw new HttpRequestException("Network unavailable");
-        }
-    }
-
-    private static ModelsDevReasoningEffortMatrix CreateMatrix(AIProviderInfo[] providers)
-    {
-        return new ModelsDevReasoningEffortMatrix(providers);
-    }
-
-    private static AIProviderInfo CreateProvider(string id, AIModelInfo[] models)
-    {
-        return new AIProviderInfo
-        {
-            Id = id,
-            Models = models
-        };
-    }
-
-    private static AIModelInfo CreateModel(string id, bool supportsReasoning, AIModelReasoningOption[]? reasoningOptions)
-    {
-        return new AIModelInfo
-        {
-            Id = id,
-            SupportsReasoning = supportsReasoning,
-            ReasoningOptions = reasoningOptions
-        };
-    }
-
-    private static AIModelReasoningOption CreateReasoningOption(AIModelReasoningOptionType type, string[]? values = null)
-    {
-        return new AIModelReasoningOption
-        {
-            Type = type,
-            Values = values?.ToList()
-        };
-    }
+    private static readonly byte[] MinimalProviderJson = ReasoningFixtures.CreateCatalogJson(
+        new CatalogProvider("test-provider", []));
 
     // --- Type Effort ---
 
     [Test]
     public async Task EffortType_MapsValuesToReasoningEffort()
     {
-        AIModelInfo model = CreateModel("gpt-4o", true, [
-            CreateReasoningOption(AIModelReasoningOptionType.Effort,
-                ["low", "medium", "high", "xhigh", "max"])
-        ]);
-        AIProviderInfo provider = CreateProvider("openai", [model]);
-        ModelsDevReasoningEffortMatrix matrix = CreateMatrix([provider]);
+        byte[] catalog = ReasoningFixtures.CreateCatalogJson(
+            new CatalogProvider("openai",
+            [
+                new CatalogModel("gpt-4o", true, "effort", ["low", "medium", "high", "xhigh", "max"])
+            ]));
+        IReasoningEffortMatrix matrix = ReasoningFixtures.CreateFixture(catalog).Matrix;
 
-        IReadOnlySet<ReasoningEffort> result = matrix.GetSupportedReasoningValues("gpt-4o", "openai");
+        IReadOnlySet<ReasoningEffort> result = await matrix.GetSupportedReasoningValuesAsync("gpt-4o");
 
         await Assert.That(result.Count).IsEqualTo(6);
         await Assert.That(result.Contains(ReasoningEffort.Auto)).IsTrue();
@@ -103,14 +37,14 @@ public class ModelsDevReasoningEffortMatrixTests
     [Test]
     public async Task EffortType_WithLimitedValues()
     {
-        AIModelInfo model = CreateModel("claude-sonnet-4-5", true, [
-            CreateReasoningOption(AIModelReasoningOptionType.Effort,
-                ["low", "medium", "high"])
-        ]);
-        AIProviderInfo provider = CreateProvider("anthropic", [model]);
-        ModelsDevReasoningEffortMatrix matrix = CreateMatrix([provider]);
+        byte[] catalog = ReasoningFixtures.CreateCatalogJson(
+            new CatalogProvider("anthropic",
+            [
+                new CatalogModel("claude-sonnet-4-5", true, "effort", ["low", "medium", "high"])
+            ]));
+        IReasoningEffortMatrix matrix = ReasoningFixtures.CreateFixture(catalog).Matrix;
 
-        IReadOnlySet<ReasoningEffort> result = matrix.GetSupportedReasoningValues("claude-sonnet-4-5", "anthropic");
+        IReadOnlySet<ReasoningEffort> result = await matrix.GetSupportedReasoningValuesAsync("claude-sonnet-4-5");
 
         await Assert.That(result.Count).IsEqualTo(4);
         await Assert.That(result.Contains(ReasoningEffort.Auto)).IsTrue();
@@ -126,13 +60,14 @@ public class ModelsDevReasoningEffortMatrixTests
     [Test]
     public async Task ToggleType_YieldsOnOffSet()
     {
-        AIModelInfo model = CreateModel("claude-sonnet-5", true, [
-            CreateReasoningOption(AIModelReasoningOptionType.Toggle)
-        ]);
-        AIProviderInfo provider = CreateProvider("anthropic", [model]);
-        ModelsDevReasoningEffortMatrix matrix = CreateMatrix([provider]);
+        byte[] catalog = ReasoningFixtures.CreateCatalogJson(
+            new CatalogProvider("anthropic",
+            [
+                new CatalogModel("claude-sonnet-5", true, "toggle")
+            ]));
+        IReasoningEffortMatrix matrix = ReasoningFixtures.CreateFixture(catalog).Matrix;
 
-        IReadOnlySet<ReasoningEffort> result = matrix.GetSupportedReasoningValues("claude-sonnet-5", "anthropic");
+        IReadOnlySet<ReasoningEffort> result = await matrix.GetSupportedReasoningValuesAsync("claude-sonnet-5");
 
         await Assert.That(result.Count).IsEqualTo(3);
         await Assert.That(result.Contains(ReasoningEffort.Auto)).IsTrue();
@@ -145,13 +80,14 @@ public class ModelsDevReasoningEffortMatrixTests
     [Test]
     public async Task BudgetTokensType_YieldsBudgetSet()
     {
-        AIModelInfo model = CreateModel("claude-haiku-4-5", true, [
-            CreateReasoningOption(AIModelReasoningOptionType.BudgetTokens)
-        ]);
-        AIProviderInfo provider = CreateProvider("anthropic", [model]);
-        ModelsDevReasoningEffortMatrix matrix = CreateMatrix([provider]);
+        byte[] catalog = ReasoningFixtures.CreateCatalogJson(
+            new CatalogProvider("anthropic",
+            [
+                new CatalogModel("claude-haiku-4-5", true, "budget_tokens")
+            ]));
+        IReasoningEffortMatrix matrix = ReasoningFixtures.CreateFixture(catalog).Matrix;
 
-        IReadOnlySet<ReasoningEffort> result = matrix.GetSupportedReasoningValues("claude-haiku-4-5", "anthropic");
+        IReadOnlySet<ReasoningEffort> result = await matrix.GetSupportedReasoningValuesAsync("claude-haiku-4-5");
 
         await Assert.That(result.Count).IsEqualTo(4);
         await Assert.That(result.Contains(ReasoningEffort.Auto)).IsTrue();
@@ -165,10 +101,10 @@ public class ModelsDevReasoningEffortMatrixTests
     [Test]
     public async Task MissingModel_ReturnsAutoOnly()
     {
-        AIProviderInfo provider = CreateProvider("openai", []);
-        ModelsDevReasoningEffortMatrix matrix = CreateMatrix([provider]);
+        byte[] catalog = ReasoningFixtures.CreateCatalogJson(new CatalogProvider("openai", []));
+        IReasoningEffortMatrix matrix = ReasoningFixtures.CreateFixture(catalog).Matrix;
 
-        IReadOnlySet<ReasoningEffort> result = matrix.GetSupportedReasoningValues("nonexistent-model", "openai");
+        IReadOnlySet<ReasoningEffort> result = await matrix.GetSupportedReasoningValuesAsync("nonexistent-model");
 
         await Assert.That(result.Count).IsEqualTo(1);
         await Assert.That(result.Contains(ReasoningEffort.Auto)).IsTrue();
@@ -177,11 +113,11 @@ public class ModelsDevReasoningEffortMatrixTests
     [Test]
     public async Task ModelWithNoReasoningOptions_ReturnsAutoOnly()
     {
-        AIModelInfo model = CreateModel("some-model", false, null);
-        AIProviderInfo provider = CreateProvider("openai", [model]);
-        ModelsDevReasoningEffortMatrix matrix = CreateMatrix([provider]);
+        byte[] catalog = ReasoningFixtures.CreateCatalogJson(
+            new CatalogProvider("openai", [new CatalogModel("some-model", false)]));
+        IReasoningEffortMatrix matrix = ReasoningFixtures.CreateFixture(catalog).Matrix;
 
-        IReadOnlySet<ReasoningEffort> result = matrix.GetSupportedReasoningValues("some-model", "openai");
+        IReadOnlySet<ReasoningEffort> result = await matrix.GetSupportedReasoningValuesAsync("some-model");
 
         await Assert.That(result.Count).IsEqualTo(1);
         await Assert.That(result.Contains(ReasoningEffort.Auto)).IsTrue();
@@ -192,25 +128,31 @@ public class ModelsDevReasoningEffortMatrixTests
     [Test]
     public async Task SupportsReasoningTrue_ProducesReasoningOnAuto()
     {
-        AIModelInfo model = CreateModel("gpt-4o", true, [
-            CreateReasoningOption(AIModelReasoningOptionType.Effort, ["low", "high"])
-        ]);
-        AIProviderInfo provider = CreateProvider("openai", [model]);
-        ModelsDevReasoningEffortMatrix matrix = CreateMatrix([provider]);
+        byte[] catalog = ReasoningFixtures.CreateCatalogJson(
+            new CatalogProvider("openai",
+            [
+                new CatalogModel("gpt-4o", true, "effort", ["low", "high"])
+            ]));
+        IReasoningEffortMatrix matrix = ReasoningFixtures.CreateFixture(catalog).Matrix;
 
-        await Assert.That(matrix.ProducesReasoningOnAuto("gpt-4o", "openai")).IsTrue();
+        ChatOptions options = (await matrix.GetChatOptionsAsync(ReasoningEffort.Auto, "openai", "gpt-4o")).Options;
+
+        await Assert.That(options.MaxOutputTokens).IsEqualTo(16_000);
     }
 
     [Test]
     public async Task SupportsReasoningFalse_DoesNotProduceReasoningOnAuto()
     {
-        AIModelInfo model = CreateModel("deepseek-chat", false, [
-            CreateReasoningOption(AIModelReasoningOptionType.Toggle)
-        ]);
-        AIProviderInfo provider = CreateProvider("deepseek", [model]);
-        ModelsDevReasoningEffortMatrix matrix = CreateMatrix([provider]);
+        byte[] catalog = ReasoningFixtures.CreateCatalogJson(
+            new CatalogProvider("deepseek",
+            [
+                new CatalogModel("deepseek-chat", false, "toggle")
+            ]));
+        IReasoningEffortMatrix matrix = ReasoningFixtures.CreateFixture(catalog).Matrix;
 
-        await Assert.That(matrix.ProducesReasoningOnAuto("deepseek-chat", "deepseek")).IsFalse();
+        ChatOptions options = (await matrix.GetChatOptionsAsync(ReasoningEffort.Auto, "deepseek", "deepseek-chat")).Options;
+
+        await Assert.That(options.MaxOutputTokens).IsEqualTo(8_000);
     }
 
     // --- Exceptions table ---
@@ -218,37 +160,46 @@ public class ModelsDevReasoningEffortMatrixTests
     [Test]
     public async Task MiniMaxM1_ExceptionReturnsFalse()
     {
-        AIModelInfo model = CreateModel("minimax-m1", true, [
-            CreateReasoningOption(AIModelReasoningOptionType.Toggle)
-        ]);
-        AIProviderInfo provider = CreateProvider("minimax", [model]);
-        ModelsDevReasoningEffortMatrix matrix = CreateMatrix([provider]);
+        byte[] catalog = ReasoningFixtures.CreateCatalogJson(
+            new CatalogProvider("minimax",
+            [
+                new CatalogModel("minimax-m1", true, "toggle")
+            ]));
+        IReasoningEffortMatrix matrix = ReasoningFixtures.CreateFixture(catalog).Matrix;
 
-        await Assert.That(matrix.ProducesReasoningOnAuto("minimax-m1", "minimax")).IsFalse();
+        ChatOptions options = (await matrix.GetChatOptionsAsync(ReasoningEffort.Auto, "minimax", "minimax-m1")).Options;
+
+        await Assert.That(options.MaxOutputTokens).IsEqualTo(8_000);
     }
 
     [Test]
     public async Task MiniMaxM3_ExceptionReturnsFalse()
     {
-        AIModelInfo model = CreateModel("minimax-m3", true, [
-            CreateReasoningOption(AIModelReasoningOptionType.Toggle)
-        ]);
-        AIProviderInfo provider = CreateProvider("minimax", [model]);
-        ModelsDevReasoningEffortMatrix matrix = CreateMatrix([provider]);
+        byte[] catalog = ReasoningFixtures.CreateCatalogJson(
+            new CatalogProvider("minimax",
+            [
+                new CatalogModel("minimax-m3", true, "toggle")
+            ]));
+        IReasoningEffortMatrix matrix = ReasoningFixtures.CreateFixture(catalog).Matrix;
 
-        await Assert.That(matrix.ProducesReasoningOnAuto("minimax-m3", "minimax")).IsFalse();
+        ChatOptions options = (await matrix.GetChatOptionsAsync(ReasoningEffort.Auto, "minimax", "minimax-m3")).Options;
+
+        await Assert.That(options.MaxOutputTokens).IsEqualTo(8_000);
     }
 
     [Test]
     public async Task DeepseekChat_ExceptionReturnsFalse()
     {
-        AIModelInfo model = CreateModel("deepseek-chat", true, [
-            CreateReasoningOption(AIModelReasoningOptionType.Toggle)
-        ]);
-        AIProviderInfo provider = CreateProvider("deepseek", [model]);
-        ModelsDevReasoningEffortMatrix matrix = CreateMatrix([provider]);
+        byte[] catalog = ReasoningFixtures.CreateCatalogJson(
+            new CatalogProvider("deepseek",
+            [
+                new CatalogModel("deepseek-chat", true, "toggle")
+            ]));
+        IReasoningEffortMatrix matrix = ReasoningFixtures.CreateFixture(catalog).Matrix;
 
-        await Assert.That(matrix.ProducesReasoningOnAuto("deepseek-chat", "deepseek")).IsFalse();
+        ChatOptions options = (await matrix.GetChatOptionsAsync(ReasoningEffort.Auto, "deepseek", "deepseek-chat")).Options;
+
+        await Assert.That(options.MaxOutputTokens).IsEqualTo(8_000);
     }
 
     // --- GetReasoningType ---
@@ -256,26 +207,30 @@ public class ModelsDevReasoningEffortMatrixTests
     [Test]
     public async Task GetReasoningType_ReturnsEffortForEffortModel()
     {
-        AIModelInfo model = CreateModel("gpt-4o", true, [
-            CreateReasoningOption(AIModelReasoningOptionType.Effort, ["low", "high"])
-        ]);
-        AIProviderInfo provider = CreateProvider("openai", [model]);
-        ModelsDevReasoningEffortMatrix matrix = CreateMatrix([provider]);
+        byte[] catalog = ReasoningFixtures.CreateCatalogJson(
+            new CatalogProvider("openai",
+            [
+                new CatalogModel("gpt-4o", true, "effort", ["low", "high"])
+            ]));
+        IReasoningEffortMatrix matrix = ReasoningFixtures.CreateFixture(catalog).Matrix;
 
-        AIModelReasoningOptionType? type = matrix.GetReasoningType("gpt-4o", "openai");
+        ChatOptions options = (await matrix.GetChatOptionsAsync(ReasoningEffort.High, "openai", "gpt-4o")).Options;
 
-        await Assert.That(type).IsEqualTo(AIModelReasoningOptionType.Effort);
+        await Assert.That(options.Reasoning).IsNotNull();
+        await Assert.That(options.Reasoning.Effort).IsEqualTo(MeaiReasoningEffort.High);
+        await Assert.That(options.AdditionalProperties).IsNull();
     }
 
     [Test]
     public async Task GetReasoningType_ReturnsNullForMissingModel()
     {
-        AIProviderInfo provider = CreateProvider("openai", []);
-        ModelsDevReasoningEffortMatrix matrix = CreateMatrix([provider]);
+        byte[] catalog = ReasoningFixtures.CreateCatalogJson(new CatalogProvider("openai", []));
+        IReasoningEffortMatrix matrix = ReasoningFixtures.CreateFixture(catalog).Matrix;
 
-        AIModelReasoningOptionType? type = matrix.GetReasoningType("nonexistent", "openai");
+        ChatOptions options = (await matrix.GetChatOptionsAsync(ReasoningEffort.High, "openai", "nonexistent")).Options;
 
-        await Assert.That(type).IsNull();
+        await Assert.That(options.Reasoning).IsNull();
+        await Assert.That(options.AdditionalProperties).IsNull();
     }
 
     // --- Provider mapping ---
@@ -283,17 +238,18 @@ public class ModelsDevReasoningEffortMatrixTests
     [Test]
     public async Task ProviderMapping_OllamaResolvesToOllamaCloud()
     {
-        AIModelInfo model = CreateModel("qwen3", true, [
-            CreateReasoningOption(AIModelReasoningOptionType.Toggle)
-        ]);
-        AIProviderInfo provider = CreateProvider("ollama-cloud", [model]);
-        ModelsDevReasoningEffortMatrix matrix = CreateMatrix([provider]);
+        byte[] catalog = ReasoningFixtures.CreateCatalogJson(
+            new CatalogProvider("ollama-cloud", [new CatalogModel("qwen3", true, "toggle")]));
+        IReasoningEffortMatrix matrix = ReasoningFixtures.CreateFixture(catalog).Matrix;
 
-        IReadOnlySet<ReasoningEffort> result = matrix.GetSupportedReasoningValues("qwen3", "ollama");
+        IReadOnlySet<ReasoningEffort> result = await matrix.GetSupportedReasoningValuesAsync("qwen3");
+        ChatOptions options = (await matrix.GetChatOptionsAsync(ReasoningEffort.On, "ollama", "qwen3")).Options;
+        IDictionary<string, object>? kwargs = options.AdditionalProperties["chat_template_kwargs"] as IDictionary<string, object>;
 
         await Assert.That(result.Count).IsEqualTo(3);
         await Assert.That(result.Contains(ReasoningEffort.On)).IsTrue();
         await Assert.That(result.Contains(ReasoningEffort.Off)).IsTrue();
+        await Assert.That((bool)kwargs["enable_thinking"]).IsTrue();
     }
 
     // --- Fallback ---
@@ -301,13 +257,17 @@ public class ModelsDevReasoningEffortMatrixTests
     [Test]
     public async Task UnknownProvider_FallsBackToAutoOnly()
     {
-        AIProviderInfo provider = CreateProvider("openai", []);
-        ModelsDevReasoningEffortMatrix matrix = CreateMatrix([provider]);
+        byte[] catalog = ReasoningFixtures.CreateCatalogJson(new CatalogProvider("unknown-provider", []));
+        IReasoningEffortMatrix matrix = ReasoningFixtures.CreateFixture(catalog).Matrix;
 
-        IReadOnlySet<ReasoningEffort> result = matrix.GetSupportedReasoningValues("gpt-4o", "unknown-provider");
+        IReadOnlySet<ReasoningEffort> result = await matrix.GetSupportedReasoningValuesAsync("gpt-4o");
+        ReasoningOptionsResult optionsResult = await matrix.GetChatOptionsAsync(ReasoningEffort.High, "unknown-provider", "gpt-4o");
 
         await Assert.That(result.Count).IsEqualTo(1);
         await Assert.That(result.Contains(ReasoningEffort.Auto)).IsTrue();
+        await Assert.That(optionsResult.Status).IsEqualTo(CacheStatus.Fresh);
+        await Assert.That(optionsResult.Options.Reasoning).IsNull();
+        await Assert.That(optionsResult.Options.AdditionalProperties).IsNull();
     }
 
     // --- Empty cache ---
@@ -315,84 +275,138 @@ public class ModelsDevReasoningEffortMatrixTests
     [Test]
     public async Task EmptyCache_ReturnsAutoOnly()
     {
-        ModelsDevReasoningEffortMatrix matrix = CreateMatrix([]);
+        IReasoningEffortMatrix matrix = ReasoningFixtures.CreateFixture(ReasoningFixtures.CreateCatalogJson()).Matrix;
 
-        IReadOnlySet<ReasoningEffort> result = matrix.GetSupportedReasoningValues("gpt-4o", "openai");
-
-        await Assert.That(result.Count).IsEqualTo(1);
-        await Assert.That(result.Contains(ReasoningEffort.Auto)).IsTrue();
-    }
-
-    // --- Async query paths (no sync-over-async) ---
-
-    [Test]
-    public async Task GetSupportedReasoningValuesAsync_MatchesSyncForInMemoryCatalog()
-    {
-        AIModelInfo model = CreateModel("gpt-4o", true, [
-            CreateReasoningOption(AIModelReasoningOptionType.Effort, ["low", "medium", "high"])
-        ]);
-        AIProviderInfo provider = CreateProvider("openai", [model]);
-        ModelsDevReasoningEffortMatrix matrix = CreateMatrix([provider]);
-
-        IReadOnlySet<ReasoningEffort> asyncResult =
-            await matrix.GetSupportedReasoningValuesAsync("gpt-4o", "openai");
-        IReadOnlySet<ReasoningEffort> syncResult = matrix.GetSupportedReasoningValues("gpt-4o", "openai");
-
-        await Assert.That(asyncResult.Count).IsEqualTo(4);
-        await Assert.That(asyncResult.SetEquals(syncResult)).IsTrue();
-    }
-
-    [Test]
-    public async Task CacheBackedMatrix_SyncQueriesBeforeProbe_FallBackToAutoOnlyWithoutBlocking()
-    {
-        // No cache file and a fetcher that always fails: the sync paths must answer
-        // from memory (empty catalog) instead of blocking on cache I/O.
-        MockFileSystem fileSystem = new();
-        CapabilityCache cache = new(fileSystem, TestCacheDir, new ThrowingFetcher());
-        ModelsDevReasoningEffortMatrix matrix = new(cache);
-
-        IReadOnlySet<ReasoningEffort> result = matrix.GetSupportedReasoningValues("gpt-4o", "openai");
+        IReadOnlySet<ReasoningEffort> result = await matrix.GetSupportedReasoningValuesAsync("gpt-4o");
 
         await Assert.That(result.Count).IsEqualTo(1);
         await Assert.That(result.Contains(ReasoningEffort.Auto)).IsTrue();
-        await Assert.That(matrix.GetReasoningType("gpt-4o", "openai")).IsNull();
+    }
+
+    // --- Async query paths ---
+
+    [Test]
+    public async Task GetSupportedReasoningValuesAsync_ReturnsConsistentValues()
+    {
+        byte[] catalog = ReasoningFixtures.CreateCatalogJson(
+            new CatalogProvider("openai",
+            [
+                new CatalogModel("gpt-4o", true, "effort", ["low", "medium", "high"])
+            ]));
+        IReasoningEffortMatrix matrix = ReasoningFixtures.CreateFixture(catalog).Matrix;
+
+        IReadOnlySet<ReasoningEffort> first = await matrix.GetSupportedReasoningValuesAsync("gpt-4o");
+        IReadOnlySet<ReasoningEffort> second = await matrix.GetSupportedReasoningValuesAsync("gpt-4o");
+
+        await Assert.That(first.Count).IsEqualTo(4);
+        await Assert.That(first.SetEquals(second)).IsTrue();
     }
 
     [Test]
-    public async Task CacheBackedMatrix_AsyncProbe_CapturesStatusForSyncCacheStatus()
+    public async Task CacheBackedMatrix_UnavailableCache_ReturnsAutoOnly()
     {
         MockFileSystem fileSystem = new();
-        fileSystem.Directory.CreateDirectory(TestCacheDir);
-        fileSystem.File.WriteAllBytes(CacheFilePath, FixtureBytes);
-        fileSystem.File.WriteAllText(TimestampFilePath, DateTimeOffset.UtcNow.AddDays(-2).ToString("O"));
-        CapabilityCache cache = new(fileSystem, TestCacheDir, new ThrowingFetcher());
-        ModelsDevReasoningEffortMatrix matrix = new(cache);
+        ReasoningFixture fixture = ReasoningFixtures.CreateFixture(fileSystem, new ThrowingFetcher());
 
-        CacheStatus probed = await matrix.GetCacheStatusAsync();
+        IReadOnlySet<ReasoningEffort> result = await fixture.Matrix.GetSupportedReasoningValuesAsync("gpt-4o");
+        ReasoningOptionsResult optionsResult = await fixture.Matrix.GetChatOptionsAsync(ReasoningEffort.High, "openai", "gpt-4o");
 
-        // The probe fails to refresh but falls back to the stale on-disk copy; the
-        // synchronous property then reports the captured status without re-running I/O.
-        await Assert.That(probed).IsEqualTo(CacheStatus.Stale);
-        await Assert.That(matrix.CacheStatus).IsEqualTo(CacheStatus.Stale);
+        await Assert.That(result.Count).IsEqualTo(1);
+        await Assert.That(result.Contains(ReasoningEffort.Auto)).IsTrue();
+        await Assert.That(optionsResult.Status).IsEqualTo(CacheStatus.Unavailable);
+        await Assert.That(optionsResult.Options.Reasoning).IsNull();
+        await Assert.That(optionsResult.Options.AdditionalProperties).IsNull();
+    }
+
+    [Test]
+    public async Task CacheBackedMatrix_AsyncProbe_CapturesStatus()
+    {
+        MockFileSystem fileSystem = new();
+        ThrowingFetcher fetcher = new();
+        ReasoningFixture fixture = ReasoningFixtures.CreateFixture(fileSystem, fetcher);
+        fixture.SeedCache(MinimalProviderJson, DateTimeOffset.UtcNow.AddDays(-2));
+
+        ReasoningOptionsResult first = await fixture.Matrix.GetChatOptionsAsync(ReasoningEffort.Auto, "test-provider", "some-model");
+        ReasoningOptionsResult second = await fixture.Matrix.GetChatOptionsAsync(ReasoningEffort.Auto, "test-provider", "some-model");
+
+        await Assert.That(first.Status).IsEqualTo(CacheStatus.Stale);
+        await Assert.That(second.Status).IsEqualTo(CacheStatus.Stale);
+        await Assert.That(fetcher.CallCount).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task CacheBackedMatrix_RefreshesSnapshot_WhenCacheTtlExpires()
+    {
+        MutableTimeProvider timeProvider = new(new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero));
+        StubFetcher fetcher = new(ReasoningFixtures.CreateCatalogJson(
+            new CatalogProvider("openai",
+            [
+                new CatalogModel("gpt-4o", true, "effort", ["low"])
+            ])));
+        ReasoningFixture fixture = ReasoningFixtures.CreateFixture(new MockFileSystem(), fetcher, timeProvider);
+
+        IReadOnlySet<ReasoningEffort> initial = await fixture.Matrix.GetSupportedReasoningValuesAsync("gpt-4o");
+        await Assert.That(initial.Contains(ReasoningEffort.Low)).IsTrue();
+        await Assert.That(initial.Contains(ReasoningEffort.High)).IsFalse();
+
+        fetcher.Payload = ReasoningFixtures.CreateCatalogJson(
+            new CatalogProvider("openai",
+            [
+                new CatalogModel("gpt-4o", true, "effort", ["high"])
+            ]));
+        timeProvider.Advance(TimeSpan.FromHours(25));
+
+        IReadOnlySet<ReasoningEffort> refreshed = await fixture.Matrix.GetSupportedReasoningValuesAsync("gpt-4o");
+
+        await Assert.That(fetcher.CallCount).IsEqualTo(2);
+        await Assert.That(refreshed.Contains(ReasoningEffort.High)).IsTrue();
+        await Assert.That(refreshed.Contains(ReasoningEffort.Low)).IsFalse();
+    }
+
+    [Test]
+    public async Task CacheBackedMatrix_RetriesAfterUnavailableNegativeTtlExpires()
+    {
+        MutableTimeProvider timeProvider = new(new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero));
+        FlakyFetcher fetcher = new(ReasoningFixtures.CreateCatalogJson(
+            new CatalogProvider("openai",
+            [
+                new CatalogModel("gpt-4o", true, "effort", ["low"])
+            ])));
+        ReasoningFixture fixture = ReasoningFixtures.CreateFixture(new MockFileSystem(), fetcher, timeProvider);
+
+        ReasoningOptionsResult unavailable = await fixture.Matrix.GetChatOptionsAsync(
+            ReasoningEffort.Low, "openai", "gpt-4o");
+
+        await Assert.That(unavailable.Status).IsEqualTo(CacheStatus.Unavailable);
+        await Assert.That(unavailable.Options.Reasoning).IsNull();
+        await Assert.That(fetcher.CallCount).IsEqualTo(1);
+
+        fetcher.Fail = false;
+        timeProvider.Advance(TimeSpan.FromMinutes(6));
+
+        ReasoningOptionsResult recovered = await fixture.Matrix.GetChatOptionsAsync(
+            ReasoningEffort.Low, "openai", "gpt-4o");
+
+        await Assert.That(recovered.Status).IsEqualTo(CacheStatus.Fresh);
+        await Assert.That(fetcher.CallCount).IsEqualTo(2);
+        await Assert.That(recovered.Options.Reasoning).IsNotNull();
+        await Assert.That(recovered.Options.Reasoning.Effort).IsEqualTo(MeaiReasoningEffort.Low);
     }
 
     [Test]
     public async Task CacheBackedMatrix_GetSupportedReasoningValuesAsync_LoadsCatalogFromCache()
     {
         MockFileSystem fileSystem = new();
-        fileSystem.Directory.CreateDirectory(TestCacheDir);
-        fileSystem.File.WriteAllBytes(CacheFilePath, FixtureBytes);
-        fileSystem.File.WriteAllText(TimestampFilePath, DateTimeOffset.UtcNow.AddDays(-2).ToString("O"));
-        CapabilityCache cache = new(fileSystem, TestCacheDir, new ThrowingFetcher());
-        ModelsDevReasoningEffortMatrix matrix = new(cache);
+        ThrowingFetcher fetcher = new();
+        ReasoningFixture fixture = ReasoningFixtures.CreateFixture(fileSystem, fetcher);
+        fixture.SeedCache(MinimalProviderJson, DateTimeOffset.UtcNow.AddDays(-2));
 
-        IReadOnlySet<ReasoningEffort> result =
-            await matrix.GetSupportedReasoningValuesAsync("some-model", "test-provider");
+        IReadOnlySet<ReasoningEffort> result = await fixture.Matrix.GetSupportedReasoningValuesAsync("some-model");
+        ReasoningOptionsResult optionsResult = await fixture.Matrix.GetChatOptionsAsync(ReasoningEffort.High, "test-provider", "some-model");
 
-        // The fixture catalog loads successfully (stale copy) but its provider has no
-        // models, so the auto-only fallback applies after the async load.
         await Assert.That(result.Count).IsEqualTo(1);
         await Assert.That(result.Contains(ReasoningEffort.Auto)).IsTrue();
-        await Assert.That(matrix.CacheStatus).IsEqualTo(CacheStatus.Stale);
+        await Assert.That(optionsResult.Status).IsEqualTo(CacheStatus.Stale);
+        await Assert.That(fetcher.CallCount).IsEqualTo(1);
     }
 }

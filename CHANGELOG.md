@@ -19,7 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `IFileSystem` (System.IO.Abstractions) injection across the capability cache, license analyzer, writers, and extraction run pipeline; `Program.cs` binds the real `FileSystem` in DI, replacing static `File`/`Directory` calls with testable file system abstractions.
 - `TestableIO.System.IO.Abstractions` (lib), `TestableIO.System.IO.Abstractions.Wrappers` (CLI), and `TestableIO.System.IO.Abstractions.TestingHelpers` (tests) packages.
 - `Meziantou.Analyzer` added to both src projects.
-- Warm snapshot API on `IReasoningEffortMatrix`/`ModelsDevReasoningEffortMatrix`: `GetSupportedReasoningValuesAsync`, a memoized model-variant index per loaded catalog, and `FrozenDictionary` effort-name lookup; sync queries now read a warm in-memory catalog snapshot instead of blocking on network I/O.
+- `IReasoningEffortMatrix` exposes asynchronous `GetSupportedReasoningValuesAsync` and `GetChatOptionsAsync` methods, which read a warm catalog snapshot with a memoized model-variant index per loaded catalog and `FrozenDictionary` effort-name lookup. Synchronous queries are no longer available; this release removes the former synchronous methods and `IChatOptionsBuilder`/`ChatOptionsBuilder`. Callers must migrate to `GetChatOptionsAsync` for chat options and register the library services with `AddDiffToJson`.
 - Apache 2.0 license headers on the remaining 19 src files.
 - Dependency-advisories note in `SECURITY.md`.
 
@@ -54,7 +54,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Explicit `ExitCode` mapping for pipeline outcomes and cancellation.
 - Reasoning effort matrix entries exposed through `IReasoningEffortMatrix` / `ReasoningEffortMatrix`.
 - Prompt placeholder vocabulary widened to five placeholders.
-- New `DiffToJsonCli.Tests` project covering pipeline precedence, gates, fallback, effort, dispatch, phases, facts, cancellation and exit codes; added to the solution and CI workflow.
+- New `DiffToJsonCli.Tests` project covering pipeline precedence, gates, fallback, effort, dispatch, phases, facts, cancellation, and exit codes; added to the solution and CI workflow.
 
 ### Changed
 - Updated CliInvoke to 3.0.3 (3.0.0 is affected by [GHSA-h4rx-7jm8-fr3g](https://github.com/alastairlundy/CliInvoke/security/advisories/GHSA-h4rx-7jm8-fr3g)), but DiffToJson never invokes a runner, so the vulnerable code path is unreachable

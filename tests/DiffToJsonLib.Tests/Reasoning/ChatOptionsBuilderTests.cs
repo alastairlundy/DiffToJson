@@ -1,6 +1,5 @@
 using DiffToJsonLib.Reasoning;
 using Microsoft.Extensions.AI;
-using ModelsDotDevSharp;
 using MeaiReasoningEffort = Microsoft.Extensions.AI.ReasoningEffort;
 using ReasoningEffort = DiffToJsonLib.Reasoning.ReasoningEffort;
 
@@ -8,87 +7,56 @@ namespace DiffToJsonLib.Tests.Reasoning;
 
 public class ChatOptionsBuilderTests
 {
-    private static readonly ChatOptionsBuilder Builder;
-
-    static ChatOptionsBuilderTests()
-    {
-        AIProviderInfo[] providers = CreateTestProviders();
-        Builder = new ChatOptionsBuilder(new ModelsDevReasoningEffortMatrix(providers));
-    }
-
-    private static AIProviderInfo[] CreateTestProviders()
-    {
-        return
+    private static readonly byte[] CatalogJson = ReasoningFixtures.CreateCatalogJson(
+        new CatalogProvider("openai",
         [
-            CreateProvider("openai",
-            [
-                CreateModel("gpt-4o", true, AIModelReasoningOptionType.Effort, ["low", "medium", "high", "xhigh", "max"]),
-                CreateModel("gpt-4o-mini", true, AIModelReasoningOptionType.Effort, ["low", "medium", "high", "xhigh", "max"]),
-                CreateModel("gpt-4.1", true, AIModelReasoningOptionType.Effort, ["low", "medium", "high", "xhigh", "max"]),
-                CreateModel("gpt-4.1-mini", true, AIModelReasoningOptionType.Effort, ["low", "medium", "high", "xhigh", "max"]),
-                CreateModel("gpt-4.1-nano", true, AIModelReasoningOptionType.Effort, ["low", "medium", "high", "xhigh", "max"]),
-                CreateModel("gpt-4.5", true, AIModelReasoningOptionType.Effort, ["low", "medium", "high", "xhigh", "max"]),
-                CreateModel("gpt-5", true, AIModelReasoningOptionType.Effort, ["low", "medium", "high", "xhigh", "max"]),
-                CreateModel("gpt-5.1", true, AIModelReasoningOptionType.Effort, ["low", "medium", "high", "xhigh", "max"]),
-                CreateModel("gpt-5.2", true, AIModelReasoningOptionType.Effort, ["low", "medium", "high", "xhigh", "max"]),
-                CreateModel("gpt-5-chat", true, AIModelReasoningOptionType.Effort, ["low", "medium", "high", "xhigh", "max"]),
-            ]),
-            CreateProvider("anthropic",
-            [
-                CreateModel("claude-sonnet-4-5", true, AIModelReasoningOptionType.BudgetTokens, null),
-                CreateModel("claude-opus-4-5", true, AIModelReasoningOptionType.BudgetTokens, null),
-                CreateModel("claude-haiku-4-5", true, AIModelReasoningOptionType.BudgetTokens, null),
-                CreateModel("claude-sonnet-4.6", true, AIModelReasoningOptionType.Effort, ["low", "medium", "high", "xhigh", "max"]),
-                CreateModel("claude-opus-4.6", true, AIModelReasoningOptionType.Effort, ["low", "medium", "high", "xhigh", "max"]),
-                CreateModel("claude-sonnet-5", true, AIModelReasoningOptionType.Effort, ["low", "medium", "high", "xhigh", "max"]),
-                CreateModel("claude-unknown-model", true, AIModelReasoningOptionType.Effort, ["low", "medium", "high", "xhigh", "max"]),
-            ]),
-            CreateProvider("ollama-cloud",
-            [
-                CreateModel("qwen3", true, AIModelReasoningOptionType.Toggle, null),
-            ]),
-            CreateProvider("minimax",
-            [
-                CreateModel("minimax-m3", true, AIModelReasoningOptionType.Toggle, null),
-            ]),
-            CreateProvider("deepseek",
-            [
-                CreateModel("deepseek-chat", false, AIModelReasoningOptionType.Toggle, null),
-                CreateModel("deepseek-v3", false, AIModelReasoningOptionType.Toggle, null),
-                CreateModel("deepseek-v3.1", true, AIModelReasoningOptionType.Effort, ["low"]),
-                CreateModel("deepseek-v4", true, AIModelReasoningOptionType.Effort, ["low", "high", "max"]),
-            ]),
-        ];
-    }
+            new CatalogModel("gpt-4o", true, "effort", ["low", "medium", "high", "xhigh", "max"]),
+            new CatalogModel("gpt-4o-mini", true, "effort", ["low", "medium", "high", "xhigh", "max"]),
+            new CatalogModel("gpt-4.1", true, "effort", ["low", "medium", "high", "xhigh", "max"]),
+            new CatalogModel("gpt-4.1-mini", true, "effort", ["low", "medium", "high", "xhigh", "max"]),
+            new CatalogModel("gpt-4.1-nano", true, "effort", ["low", "medium", "high", "xhigh", "max"]),
+            new CatalogModel("gpt-4.5", true, "effort", ["low", "medium", "high", "xhigh", "max"]),
+            new CatalogModel("gpt-5", true, "effort", ["low", "medium", "high", "xhigh", "max"]),
+            new CatalogModel("gpt-5.1", true, "effort", ["low", "medium", "high", "xhigh", "max"]),
+            new CatalogModel("gpt-5.2", true, "effort", ["low", "medium", "high", "xhigh", "max"]),
+            new CatalogModel("gpt-5-chat", true, "effort", ["low", "medium", "high", "xhigh", "max"]),
+        ]),
+        new CatalogProvider("anthropic",
+        [
+            new CatalogModel("claude-sonnet-4-5", true, "budget_tokens"),
+            new CatalogModel("claude-opus-4-5", true, "budget_tokens"),
+            new CatalogModel("claude-haiku-4-5", true, "budget_tokens"),
+            new CatalogModel("claude-sonnet-4.6", true, "effort", ["low", "medium", "high", "xhigh", "max"]),
+            new CatalogModel("claude-opus-4.6", true, "effort", ["low", "medium", "high", "xhigh", "max"]),
+            new CatalogModel("claude-sonnet-5", true, "effort", ["low", "medium", "high", "xhigh", "max"]),
+            new CatalogModel("claude-unknown-model", true, "effort", ["low", "medium", "high", "xhigh", "max"]),
+        ]),
+        new CatalogProvider("ollama-cloud",
+        [
+            new CatalogModel("qwen3", true, "toggle"),
+        ]),
+        new CatalogProvider("minimax",
+        [
+            new CatalogModel("minimax-m3", true, "toggle"),
+        ]),
+        new CatalogProvider("deepseek",
+        [
+            new CatalogModel("deepseek-chat", false, "toggle"),
+            new CatalogModel("deepseek-v3", false, "toggle"),
+            new CatalogModel("deepseek-v3.1", true, "effort", ["low"]),
+            new CatalogModel("deepseek-v4", true, "effort", ["low", "high", "max"]),
+        ]));
 
-    private static AIProviderInfo CreateProvider(string id, AIModelInfo[] models)
-    {
-        return new AIProviderInfo { Id = id, Models = models };
-    }
-
-    private static AIModelInfo CreateModel(string id, bool supportsReasoning, AIModelReasoningOptionType type, string[]? values)
-    {
-        return new AIModelInfo
-        {
-            Id = id,
-            SupportsReasoning = supportsReasoning,
-            ReasoningOptions =
-            [
-                new AIModelReasoningOption
-                {
-                    Type = type,
-                    Values = values?.ToList()
-                }
-            ]
-        };
-    }
+    private static Task<ReasoningOptionsResult> GetOptionsAsync(
+        ReasoningEffort effort, string provider, string model) =>
+        ReasoningFixtures.CreateFixture(CatalogJson).Matrix.GetChatOptionsAsync(effort, provider, model);
 
     // --- OpenAI Effort dispatch ---
 
     [Test]
     public async Task OpenAi_SetsReasoningEffort_Low()
     {
-        ChatOptions result = Builder.BuildChatOptions(ReasoningEffort.Low, "openai", "gpt-4o");
+        ChatOptions result = (await GetOptionsAsync(ReasoningEffort.Low, "openai", "gpt-4o")).Options;
 
         await Assert.That(result.Reasoning).IsNotNull();
         await Assert.That(result.Reasoning.Effort).IsEqualTo(MeaiReasoningEffort.Low);
@@ -97,8 +65,10 @@ public class ChatOptionsBuilderTests
     [Test]
     public async Task OpenAi_SetsReasoningEffort_Medium()
     {
-        ChatOptions result = Builder.BuildChatOptions(ReasoningEffort.Medium, "openai", "gpt-5");
+        ReasoningOptionsResult response = await GetOptionsAsync(ReasoningEffort.Medium, "openai", "gpt-5");
+        ChatOptions result = response.Options;
 
+        await Assert.That(response.Status).IsEqualTo(CacheStatus.Fresh);
         await Assert.That(result.Reasoning).IsNotNull();
         await Assert.That(result.Reasoning.Effort).IsEqualTo(MeaiReasoningEffort.Medium);
     }
@@ -106,7 +76,7 @@ public class ChatOptionsBuilderTests
     [Test]
     public async Task OpenAi_SetsReasoningEffort_High()
     {
-        ChatOptions result = Builder.BuildChatOptions(ReasoningEffort.High, "openai", "gpt-4.1");
+        ChatOptions result = (await GetOptionsAsync(ReasoningEffort.High, "openai", "gpt-4.1")).Options;
 
         await Assert.That(result.Reasoning).IsNotNull();
         await Assert.That(result.Reasoning.Effort).IsEqualTo(MeaiReasoningEffort.High);
@@ -115,7 +85,7 @@ public class ChatOptionsBuilderTests
     [Test]
     public async Task OpenAi_SetsReasoningEffort_XHigh()
     {
-        ChatOptions result = Builder.BuildChatOptions(ReasoningEffort.XHigh, "openai", "gpt-5.2");
+        ChatOptions result = (await GetOptionsAsync(ReasoningEffort.XHigh, "openai", "gpt-5.2")).Options;
 
         await Assert.That(result.Reasoning).IsNotNull();
         await Assert.That(result.Reasoning.Effort).IsEqualTo(MeaiReasoningEffort.ExtraHigh);
@@ -124,7 +94,7 @@ public class ChatOptionsBuilderTests
     [Test]
     public async Task OpenAi_Off_SetsEffortNone()
     {
-        ChatOptions result = Builder.BuildChatOptions(ReasoningEffort.Off, "openai", "gpt-4o");
+        ChatOptions result = (await GetOptionsAsync(ReasoningEffort.Off, "openai", "gpt-4o")).Options;
 
         await Assert.That(result.Reasoning).IsNotNull();
         await Assert.That(result.Reasoning.Effort).IsEqualTo(MeaiReasoningEffort.None);
@@ -133,7 +103,7 @@ public class ChatOptionsBuilderTests
     [Test]
     public async Task OpenAi_Auto_SetsMedium()
     {
-        ChatOptions result = Builder.BuildChatOptions(ReasoningEffort.Auto, "openai", "gpt-4o");
+        ChatOptions result = (await GetOptionsAsync(ReasoningEffort.Auto, "openai", "gpt-4o")).Options;
 
         await Assert.That(result.Reasoning).IsNotNull();
         await Assert.That(result.Reasoning.Effort).IsEqualTo(MeaiReasoningEffort.Medium);
@@ -144,8 +114,8 @@ public class ChatOptionsBuilderTests
     [Test]
     public async Task OpenAiChat_EffortType_DelegatesToOpenAiEffort()
     {
-        ChatOptions adaptive = Builder.BuildChatOptions(ReasoningEffort.High, "openai", "gpt-5-chat");
-        ChatOptions standard = Builder.BuildChatOptions(ReasoningEffort.High, "openai", "gpt-5");
+        ChatOptions adaptive = (await GetOptionsAsync(ReasoningEffort.High, "openai", "gpt-5-chat")).Options;
+        ChatOptions standard = (await GetOptionsAsync(ReasoningEffort.High, "openai", "gpt-5")).Options;
 
         await Assert.That(adaptive.Reasoning).IsNotNull();
         await Assert.That(adaptive.Reasoning.Effort).IsEqualTo(standard.Reasoning?.Effort);
@@ -154,7 +124,7 @@ public class ChatOptionsBuilderTests
     [Test]
     public async Task OpenAiChat_Off_SetsEffortNone()
     {
-        ChatOptions result = Builder.BuildChatOptions(ReasoningEffort.Off, "openai", "gpt-5-chat");
+        ChatOptions result = (await GetOptionsAsync(ReasoningEffort.Off, "openai", "gpt-5-chat")).Options;
 
         await Assert.That(result.Reasoning).IsNotNull();
         await Assert.That(result.Reasoning.Effort).IsEqualTo(MeaiReasoningEffort.None);
@@ -165,7 +135,7 @@ public class ChatOptionsBuilderTests
     [Test]
     public async Task AnthropicBudget_Off_OmitsThinkingBlock()
     {
-        ChatOptions result = Builder.BuildChatOptions(ReasoningEffort.Off, "anthropic", "claude-sonnet-4-5");
+        ChatOptions result = (await GetOptionsAsync(ReasoningEffort.Off, "anthropic", "claude-sonnet-4-5")).Options;
 
         await Assert.That(result.AdditionalProperties).IsNull();
     }
@@ -173,7 +143,7 @@ public class ChatOptionsBuilderTests
     [Test]
     public async Task AnthropicBudget_Low_SetsThinkingBudget()
     {
-        ChatOptions result = Builder.BuildChatOptions(ReasoningEffort.Low, "anthropic", "claude-opus-4-5");
+        ChatOptions result = (await GetOptionsAsync(ReasoningEffort.Low, "anthropic", "claude-opus-4-5")).Options;
 
         await Assert.That(result.AdditionalProperties).IsNotNull();
         await Assert.That(result.AdditionalProperties.ContainsKey("thinking")).IsTrue();
@@ -189,7 +159,7 @@ public class ChatOptionsBuilderTests
     [Test]
     public async Task AnthropicBudget_High_Uses75PercentBudget()
     {
-        ChatOptions result = Builder.BuildChatOptions(ReasoningEffort.High, "anthropic", "claude-haiku-4-5");
+        ChatOptions result = (await GetOptionsAsync(ReasoningEffort.High, "anthropic", "claude-haiku-4-5")).Options;
 
         IDictionary<string, object>? thinking = result.AdditionalProperties["thinking"] as IDictionary<string, object>;
         long budgetTokens = (long)thinking["budget_tokens"];
@@ -198,12 +168,23 @@ public class ChatOptionsBuilderTests
     }
 
     [Test]
-    public async Task AnthropicBudget_BudgetNeverBelow1024()
+    public async Task AnthropicBudget_Low_Uses25PercentBudget()
     {
-        ChatOptions options = new ChatOptions { MaxOutputTokens = 3000 };
-        ChatOptions result = Builder.BuildChatOptions(options, ReasoningEffort.Low, "anthropic", "claude-opus-4-5");
+        ChatOptions result = (await GetOptionsAsync(ReasoningEffort.Low, "anthropic", "claude-opus-4-5")).Options;
 
         IDictionary<string, object>? thinking = result.AdditionalProperties["thinking"] as IDictionary<string, object>;
+        long budgetTokens = (long)thinking["budget_tokens"];
+        await Assert.That(budgetTokens).IsEqualTo(4000);
+    }
+
+    [Test]
+    public async Task AnthropicBudget_BudgetNeverBelow1024()
+    {
+        ChatOptions options = new() { MaxOutputTokens = 3000 };
+
+        ModelsDevReasoningEffortMatrix.BuildBudgetChatOptions(options, ReasoningEffort.Low);
+
+        IDictionary<string, object>? thinking = options.AdditionalProperties["thinking"] as IDictionary<string, object>;
         long budgetTokens = (long)thinking["budget_tokens"];
         await Assert.That(budgetTokens).IsEqualTo(1024);
     }
@@ -213,7 +194,7 @@ public class ChatOptionsBuilderTests
     [Test]
     public async Task AnthropicEffort_Low_SetsReasoningEffort()
     {
-        ChatOptions result = Builder.BuildChatOptions(ReasoningEffort.Low, "anthropic", "claude-sonnet-4.6");
+        ChatOptions result = (await GetOptionsAsync(ReasoningEffort.Low, "anthropic", "claude-sonnet-4.6")).Options;
 
         await Assert.That(result.AdditionalProperties).IsNotNull();
         await Assert.That(result.AdditionalProperties.ContainsKey("reasoning_effort")).IsTrue();
@@ -223,7 +204,7 @@ public class ChatOptionsBuilderTests
     [Test]
     public async Task AnthropicEffort_Off_SetsOffReasoningEffort()
     {
-        ChatOptions result = Builder.BuildChatOptions(ReasoningEffort.Off, "anthropic", "claude-opus-4.6");
+        ChatOptions result = (await GetOptionsAsync(ReasoningEffort.Off, "anthropic", "claude-opus-4.6")).Options;
 
         await Assert.That(result.AdditionalProperties).IsNotNull();
         await Assert.That(result.AdditionalProperties.ContainsKey("reasoning_effort")).IsTrue();
@@ -233,7 +214,7 @@ public class ChatOptionsBuilderTests
     [Test]
     public async Task AnthropicEffort_XHigh_SetsXhigh()
     {
-        ChatOptions result = Builder.BuildChatOptions(ReasoningEffort.XHigh, "anthropic", "claude-sonnet-5");
+        ChatOptions result = (await GetOptionsAsync(ReasoningEffort.XHigh, "anthropic", "claude-sonnet-5")).Options;
 
         await Assert.That(result.AdditionalProperties["reasoning_effort"]).IsEqualTo("xhigh");
     }
@@ -243,7 +224,7 @@ public class ChatOptionsBuilderTests
     [Test]
     public async Task AnthropicEffort_Compat_ForwardsReasoningEffort()
     {
-        ChatOptions result = Builder.BuildChatOptions(ReasoningEffort.Medium, "anthropic", "claude-unknown-model");
+        ChatOptions result = (await GetOptionsAsync(ReasoningEffort.Medium, "anthropic", "claude-unknown-model")).Options;
 
         await Assert.That(result.AdditionalProperties).IsNotNull();
         await Assert.That(result.AdditionalProperties.ContainsKey("reasoning_effort")).IsTrue();
@@ -253,7 +234,7 @@ public class ChatOptionsBuilderTests
     [Test]
     public async Task AnthropicEffort_Compat_Off_SetsOffReasoningEffort()
     {
-        ChatOptions result = Builder.BuildChatOptions(ReasoningEffort.Off, "anthropic", "claude-unknown-model");
+        ChatOptions result = (await GetOptionsAsync(ReasoningEffort.Off, "anthropic", "claude-unknown-model")).Options;
 
         await Assert.That(result.AdditionalProperties).IsNotNull();
         await Assert.That(result.AdditionalProperties.ContainsKey("reasoning_effort")).IsTrue();
@@ -265,7 +246,7 @@ public class ChatOptionsBuilderTests
     [Test]
     public async Task Toggle_Qwen3_EnableThinking()
     {
-        ChatOptions result = Builder.BuildChatOptions(ReasoningEffort.On, "ollama", "qwen3");
+        ChatOptions result = (await GetOptionsAsync(ReasoningEffort.On, "ollama", "qwen3")).Options;
 
         await Assert.That(result.AdditionalProperties).IsNotNull();
         IDictionary<string, object>? kwargs = result.AdditionalProperties["chat_template_kwargs"] as IDictionary<string, object>;
@@ -275,7 +256,7 @@ public class ChatOptionsBuilderTests
     [Test]
     public async Task Toggle_Qwen3_DisableThinking()
     {
-        ChatOptions result = Builder.BuildChatOptions(ReasoningEffort.Off, "ollama", "qwen3");
+        ChatOptions result = (await GetOptionsAsync(ReasoningEffort.Off, "ollama", "qwen3")).Options;
 
         IDictionary<string, object>? kwargs = result.AdditionalProperties["chat_template_kwargs"] as IDictionary<string, object>;
         await Assert.That((bool)kwargs["enable_thinking"]).IsFalse();
@@ -286,7 +267,7 @@ public class ChatOptionsBuilderTests
     [Test]
     public async Task Toggle_MiniMax_On_SendsEnabled()
     {
-        ChatOptions result = Builder.BuildChatOptions(ReasoningEffort.On, "minimax", "minimax-m3");
+        ChatOptions result = (await GetOptionsAsync(ReasoningEffort.On, "minimax", "minimax-m3")).Options;
 
         await Assert.That(result.AdditionalProperties).IsNotNull();
         await Assert.That(result.AdditionalProperties!["thinking"]).IsEqualTo("enabled");
@@ -295,7 +276,7 @@ public class ChatOptionsBuilderTests
     [Test]
     public async Task Toggle_MiniMax_Off_SendsDisabled()
     {
-        ChatOptions result = Builder.BuildChatOptions(ReasoningEffort.Off, "minimax", "minimax-m3");
+        ChatOptions result = (await GetOptionsAsync(ReasoningEffort.Off, "minimax", "minimax-m3")).Options;
 
         await Assert.That(result.AdditionalProperties["thinking"]).IsEqualTo("disabled");
     }
@@ -303,7 +284,7 @@ public class ChatOptionsBuilderTests
     [Test]
     public async Task Toggle_MiniMax_Auto_SendsAdaptive()
     {
-        ChatOptions result = Builder.BuildChatOptions(ReasoningEffort.Auto, "minimax", "minimax-m3");
+        ChatOptions result = (await GetOptionsAsync(ReasoningEffort.Auto, "minimax", "minimax-m3")).Options;
 
         await Assert.That(result.AdditionalProperties["thinking"]).IsEqualTo("adaptive");
     }
@@ -313,7 +294,7 @@ public class ChatOptionsBuilderTests
     [Test]
     public async Task DeepseekV3_Off_SendsDisabled()
     {
-        ChatOptions result = Builder.BuildChatOptions(ReasoningEffort.Off, "deepseek", "deepseek-chat");
+        ChatOptions result = (await GetOptionsAsync(ReasoningEffort.Off, "deepseek", "deepseek-chat")).Options;
 
         await Assert.That(result.Reasoning).IsNull();
         await Assert.That(result.AdditionalProperties).IsNotNull();
@@ -325,7 +306,7 @@ public class ChatOptionsBuilderTests
     [Test]
     public async Task DeepseekV31_On_SetsReasoning()
     {
-        ChatOptions result = Builder.BuildChatOptions(ReasoningEffort.On, "deepseek", "deepseek-v3.1");
+        ChatOptions result = (await GetOptionsAsync(ReasoningEffort.On, "deepseek", "deepseek-v3.1")).Options;
 
         await Assert.That(result.Reasoning).IsNotNull();
         await Assert.That(result.Reasoning.Effort).IsEqualTo(MeaiReasoningEffort.Medium);
@@ -334,7 +315,7 @@ public class ChatOptionsBuilderTests
     [Test]
     public async Task DeepseekV31_Off_SetsEffortNone()
     {
-        ChatOptions result = Builder.BuildChatOptions(ReasoningEffort.Off, "deepseek", "deepseek-v3.1");
+        ChatOptions result = (await GetOptionsAsync(ReasoningEffort.Off, "deepseek", "deepseek-v3.1")).Options;
 
         await Assert.That(result.Reasoning).IsNotNull();
         await Assert.That(result.Reasoning.Effort).IsEqualTo(MeaiReasoningEffort.None);
@@ -345,8 +326,8 @@ public class ChatOptionsBuilderTests
     [Test]
     public async Task DeepseekV4_DelegatesToOpenAiEffort()
     {
-        ChatOptions v4 = Builder.BuildChatOptions(ReasoningEffort.High, "deepseek", "deepseek-v4");
-        ChatOptions openai = Builder.BuildChatOptions(ReasoningEffort.High, "openai", "gpt-4o");
+        ChatOptions v4 = (await GetOptionsAsync(ReasoningEffort.High, "deepseek", "deepseek-v4")).Options;
+        ChatOptions openai = (await GetOptionsAsync(ReasoningEffort.High, "openai", "gpt-4o")).Options;
 
         await Assert.That(v4.Reasoning).IsNotNull();
         await Assert.That(v4.Reasoning.Effort).IsEqualTo(openai.Reasoning!.Effort);
@@ -357,8 +338,10 @@ public class ChatOptionsBuilderTests
     [Test]
     public async Task Unknown_NoReasoningOptions()
     {
-        ChatOptions result = Builder.BuildChatOptions(ReasoningEffort.Auto, "unknown", "unknown-model");
+        ReasoningOptionsResult response = await GetOptionsAsync(ReasoningEffort.Auto, "unknown", "unknown-model");
+        ChatOptions result = response.Options;
 
+        await Assert.That(response.Status).IsEqualTo(CacheStatus.Fresh);
         await Assert.That(result.Reasoning).IsNull();
         await Assert.That(result.AdditionalProperties).IsNull();
     }
@@ -368,7 +351,7 @@ public class ChatOptionsBuilderTests
     [Test]
     public async Task ReasoningUsed_SetsHigherMaxTokens()
     {
-        ChatOptions result = Builder.BuildChatOptions(ReasoningEffort.High, "openai", "gpt-4o");
+        ChatOptions result = (await GetOptionsAsync(ReasoningEffort.High, "openai", "gpt-4o")).Options;
 
         await Assert.That(result.MaxOutputTokens).IsEqualTo(16_000);
     }
@@ -376,7 +359,7 @@ public class ChatOptionsBuilderTests
     [Test]
     public async Task ReasoningNotUsed_SetsLowerMaxTokens()
     {
-        ChatOptions result = Builder.BuildChatOptions(ReasoningEffort.Off, "openai", "gpt-4o");
+        ChatOptions result = (await GetOptionsAsync(ReasoningEffort.Off, "openai", "gpt-4o")).Options;
 
         await Assert.That(result.MaxOutputTokens).IsEqualTo(8_000);
     }

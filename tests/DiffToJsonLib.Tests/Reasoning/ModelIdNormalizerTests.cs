@@ -1,161 +1,206 @@
 using DiffToJsonLib.Reasoning;
+using ReasoningEffort = DiffToJsonLib.Reasoning.ReasoningEffort;
 
 namespace DiffToJsonLib.Tests.Reasoning;
 
 public class ModelIdNormalizerTests
 {
+    private static readonly CatalogProvider Qwen35 = new(
+        "ollama-cloud", [new CatalogModel("qwen3.5", true, "toggle")]);
+
+    private static readonly CatalogProvider Qwen359B = new(
+        "ollama-cloud", [new CatalogModel("qwen3.5-9b", true, "toggle")]);
+
+    private static readonly CatalogProvider Qwen3540B = new(
+        "ollama-cloud", [new CatalogModel("qwen3.5-40b", true, "toggle")]);
+
+    private static readonly CatalogProvider Qwen35RawSize = new(
+        "ollama-cloud", [new CatalogModel("qwen3.5:9b", true, "effort", ["high"])]);
+
+    private static readonly CatalogProvider[] EmptyVariantsCatalog =
+    [
+        new CatalogProvider("ollama-cloud",
+        [
+            new CatalogModel("qwen3.5", true, "toggle"),
+            new CatalogModel("qwen3.5:9b", true, "effort", ["high"])
+        ])
+    ];
+
+    private static readonly CatalogProvider[] CustomSuffixCatalog =
+    [
+        new CatalogProvider("ollama-cloud",
+        [
+            new CatalogModel("qwen3.5", true, "toggle"),
+            new CatalogModel("qwen3.5:custom", true, "effort", ["low"])
+        ])
+    ];
+
+    private static readonly CatalogProvider[] GptCatalog =
+    [
+        new CatalogProvider("openai",
+        [
+            new CatalogModel("gpt-4o", true, "effort", ["low"]),
+            new CatalogModel("gpt-4o-mini", true, "toggle")
+        ])
+    ];
+
+    private static Task<IReadOnlySet<ReasoningEffort>> ResolveAsync(
+        string? rawModel, params CatalogProvider[] providers) =>
+        ReasoningFixtures.CreateFixture(ReasoningFixtures.CreateCatalogJson(providers))
+            .Matrix.GetSupportedReasoningValuesAsync(rawModel!);
+
+    private static async Task AssertSetAsync(
+        IReadOnlySet<ReasoningEffort> actual, params ReasoningEffort[] expected)
+    {
+        await Assert.That(actual.Count).IsEqualTo(expected.Length);
+        foreach (ReasoningEffort effort in expected)
+            await Assert.That(actual.Contains(effort)).IsTrue();
+    }
+
     [Test]
     public async Task StripCloudSuffix_RemovesColonCloud()
     {
-        string? result = ModelIdNormalizer.ResolveModelId("qwen3.5:cloud", null);
-        await Assert.That(result).IsEqualTo("qwen3.5");
+        IReadOnlySet<ReasoningEffort> result = await ResolveAsync("qwen3.5:cloud", Qwen35);
+        await AssertSetAsync(result, ReasoningEffort.Auto, ReasoningEffort.On, ReasoningEffort.Off);
     }
 
     [Test]
     public async Task StripCloudSuffix_CaseInsensitive()
     {
-        string? result = ModelIdNormalizer.ResolveModelId("qwen3.5:Cloud", null);
-        await Assert.That(result).IsEqualTo("qwen3.5");
+        IReadOnlySet<ReasoningEffort> result = await ResolveAsync("qwen3.5:Cloud", Qwen35);
+        await AssertSetAsync(result, ReasoningEffort.Auto, ReasoningEffort.On, ReasoningEffort.Off);
     }
 
     [Test]
     public async Task StripQuantizationSuffix_Q4Km()
     {
-        string? result = ModelIdNormalizer.ResolveModelId("qwen3.5:q4_k_m", null);
-        await Assert.That(result).IsEqualTo("qwen3.5");
+        IReadOnlySet<ReasoningEffort> result = await ResolveAsync("qwen3.5:q4_k_m", Qwen35);
+        await AssertSetAsync(result, ReasoningEffort.Auto, ReasoningEffort.On, ReasoningEffort.Off);
     }
 
     [Test]
     public async Task StripQuantizationSuffix_Q80()
     {
-        string? result = ModelIdNormalizer.ResolveModelId("qwen3.5:q8_0", null);
-        await Assert.That(result).IsEqualTo("qwen3.5");
+        IReadOnlySet<ReasoningEffort> result = await ResolveAsync("qwen3.5:q8_0", Qwen35);
+        await AssertSetAsync(result, ReasoningEffort.Auto, ReasoningEffort.On, ReasoningEffort.Off);
     }
 
     [Test]
     public async Task StripQuantizationSuffix_Mlx()
     {
-        string? result = ModelIdNormalizer.ResolveModelId("qwen3.5:mlx", null);
-        await Assert.That(result).IsEqualTo("qwen3.5");
+        IReadOnlySet<ReasoningEffort> result = await ResolveAsync("qwen3.5:mlx", Qwen35);
+        await AssertSetAsync(result, ReasoningEffort.Auto, ReasoningEffort.On, ReasoningEffort.Off);
     }
 
     [Test]
     public async Task StripQuantizationSuffix_Fp16()
     {
-        string? result = ModelIdNormalizer.ResolveModelId("qwen3.5:fp16", null);
-        await Assert.That(result).IsEqualTo("qwen3.5");
+        IReadOnlySet<ReasoningEffort> result = await ResolveAsync("qwen3.5:fp16", Qwen35);
+        await AssertSetAsync(result, ReasoningEffort.Auto, ReasoningEffort.On, ReasoningEffort.Off);
     }
 
     [Test]
     public async Task StripQuantizationSuffix_Bf16()
     {
-        string? result = ModelIdNormalizer.ResolveModelId("qwen3.5:bf16", null);
-        await Assert.That(result).IsEqualTo("qwen3.5");
+        IReadOnlySet<ReasoningEffort> result = await ResolveAsync("qwen3.5:bf16", Qwen35);
+        await AssertSetAsync(result, ReasoningEffort.Auto, ReasoningEffort.On, ReasoningEffort.Off);
     }
 
     [Test]
     public async Task SizeSuffixTranslatesToDash_WhenVariantExists()
     {
-        HashSet<string> variants = ["qwen3.5-9b"];
-        string? result = ModelIdNormalizer.ResolveModelId("qwen3.5:9b", variants);
-        await Assert.That(result).IsEqualTo("qwen3.5-9b");
+        IReadOnlySet<ReasoningEffort> result = await ResolveAsync("qwen3.5:9b", Qwen359B);
+        await AssertSetAsync(result, ReasoningEffort.Auto, ReasoningEffort.On, ReasoningEffort.Off);
     }
 
     [Test]
     public async Task SizeSuffixTranslatesToDash_40b()
     {
-        HashSet<string> variants = ["qwen3.5-40b"];
-        string? result = ModelIdNormalizer.ResolveModelId("qwen3.5:40b", variants);
-        await Assert.That(result).IsEqualTo("qwen3.5-40b");
+        IReadOnlySet<ReasoningEffort> result = await ResolveAsync("qwen3.5:40b", Qwen3540B);
+        await AssertSetAsync(result, ReasoningEffort.Auto, ReasoningEffort.On, ReasoningEffort.Off);
     }
 
     [Test]
     public async Task SizeSuffixReturnsNull_WhenVariantDoesNotExist()
     {
-        HashSet<string> variants = ["qwen3.5-9b"];
-        string? result = ModelIdNormalizer.ResolveModelId("qwen3.5:4b", variants);
-        await Assert.That(result).IsNull();
+        IReadOnlySet<ReasoningEffort> result = await ResolveAsync("qwen3.5:4b", Qwen359B);
+        await AssertSetAsync(result, ReasoningEffort.Auto);
     }
 
     [Test]
     public async Task NoColon_ReturnsModelIdUnchanged()
     {
-        string? result = ModelIdNormalizer.ResolveModelId("gpt-4o", null);
-        await Assert.That(result).IsEqualTo("gpt-4o");
+        IReadOnlySet<ReasoningEffort> result = await ResolveAsync("gpt-4o", GptCatalog);
+        await AssertSetAsync(result, ReasoningEffort.Auto, ReasoningEffort.Low);
     }
 
     [Test]
     public async Task NullInput_ReturnsNull()
     {
-        // ReSharper disable once NullableWarningSuppressionIsUsed
-        string? result = ModelIdNormalizer.ResolveModelId(null!, null);
-        await Assert.That(result).IsNull();
+        IReadOnlySet<ReasoningEffort> result = await ResolveAsync(null!, Qwen35);
+        await AssertSetAsync(result, ReasoningEffort.Auto);
     }
 
     [Test]
     public async Task EmptyInput_ReturnsNull()
     {
-        string? result = ModelIdNormalizer.ResolveModelId(string.Empty, null);
-        await Assert.That(result).IsNull();
+        IReadOnlySet<ReasoningEffort> result = await ResolveAsync(string.Empty, Qwen35);
+        await AssertSetAsync(result, ReasoningEffort.Auto);
     }
 
     [Test]
     public async Task CloudThenQuantization_BothStripped()
     {
-        string? result = ModelIdNormalizer.ResolveModelId("qwen3.5:cloud:q4_k_m", null);
-        await Assert.That(result).IsEqualTo("qwen3.5");
+        IReadOnlySet<ReasoningEffort> result = await ResolveAsync("qwen3.5:cloud:q4_k_m", Qwen35);
+        await AssertSetAsync(result, ReasoningEffort.Auto, ReasoningEffort.On, ReasoningEffort.Off);
     }
 
     [Test]
     public async Task UnknownQuantizationSuffix_KeptAsIs()
     {
-        string? result = ModelIdNormalizer.ResolveModelId("qwen3.5:custom", null);
-        await Assert.That(result).IsEqualTo("qwen3.5:custom");
+        IReadOnlySet<ReasoningEffort> result = await ResolveAsync("qwen3.5:custom", CustomSuffixCatalog);
+        await AssertSetAsync(result, ReasoningEffort.Auto, ReasoningEffort.Low);
     }
 
     [Test]
     public async Task NullVariants_SizeSuffixKeptAsIs()
     {
-        string? result = ModelIdNormalizer.ResolveModelId("qwen3.5:9b", null);
-        await Assert.That(result).IsEqualTo("qwen3.5:9b");
+        IReadOnlySet<ReasoningEffort> result = await ResolveAsync("qwen3.5:9b", Qwen35RawSize);
+        await AssertSetAsync(result, ReasoningEffort.Auto, ReasoningEffort.High);
     }
 
     [Test]
     public async Task EmptyVariants_SizeSuffixKeptAsIs()
     {
-        string? result = ModelIdNormalizer.ResolveModelId("qwen3.5:9b", new HashSet<string>());
-        await Assert.That(result).IsEqualTo("qwen3.5:9b");
+        IReadOnlySet<ReasoningEffort> result = await ResolveAsync("qwen3.5:9b", EmptyVariantsCatalog);
+        await AssertSetAsync(result, ReasoningEffort.Auto, ReasoningEffort.High);
     }
 
     [Test]
     public async Task QuantizationThenSizeSuffix_QuantizationStripped_SizeTranslated()
     {
-        HashSet<string> variants = ["qwen3.5-9b"];
-        string? result = ModelIdNormalizer.ResolveModelId("qwen3.5:9b:q4_k_m", variants);
-        await Assert.That(result).IsEqualTo("qwen3.5-9b");
+        IReadOnlySet<ReasoningEffort> result = await ResolveAsync("qwen3.5:9b:q4_k_m", Qwen359B);
+        await AssertSetAsync(result, ReasoningEffort.Auto, ReasoningEffort.On, ReasoningEffort.Off);
     }
 
     [Test]
     public async Task CloudThenSizeSuffix_SizeTranslated()
     {
-        HashSet<string> variants = ["qwen3.5-9b"];
-        string? result = ModelIdNormalizer.ResolveModelId("qwen3.5:cloud:9b", variants);
-        await Assert.That(result).IsEqualTo("qwen3.5-9b");
+        IReadOnlySet<ReasoningEffort> result = await ResolveAsync("qwen3.5:cloud:9b", Qwen359B);
+        await AssertSetAsync(result, ReasoningEffort.Auto, ReasoningEffort.On, ReasoningEffort.Off);
     }
 
     [Test]
     public async Task AvailableVariantsMatching_ReturnsModelId()
     {
-        HashSet<string> variants = ["gpt-4o", "gpt-4o-mini"];
-        string? result = ModelIdNormalizer.ResolveModelId("gpt-4o", variants);
-        await Assert.That(result).IsEqualTo("gpt-4o");
+        IReadOnlySet<ReasoningEffort> result = await ResolveAsync("gpt-4o", GptCatalog);
+        await AssertSetAsync(result, ReasoningEffort.Auto, ReasoningEffort.Low);
     }
 
     [Test]
     public async Task AvailableVariantsNotMatching_ReturnsNull()
     {
-        HashSet<string> variants = ["gpt-4o", "gpt-4o-mini"];
-        string? result = ModelIdNormalizer.ResolveModelId("gpt-5", variants);
-        await Assert.That(result).IsNull();
+        IReadOnlySet<ReasoningEffort> result = await ResolveAsync("gpt-5", GptCatalog);
+        await AssertSetAsync(result, ReasoningEffort.Auto);
     }
 }
