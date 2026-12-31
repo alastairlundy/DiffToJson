@@ -33,7 +33,6 @@ public sealed class CliExtractionRunPipeline : IExtractionRunPipeline
     private readonly IGitCommitParser _commitParser;
     private readonly ILicenseAnalyzer _licenseAnalyzer;
     private readonly IReasoningEffortMatrix _effortMatrix;
-    private readonly IChatOptionsBuilder _chatOptionsBuilder;
     private readonly TrainingExampleBuilder _trainingBuilder;
     private readonly IDiffJsonFileWriter _rawWriter;
     private readonly IDiffTrainingJsonFileWriter _trainingWriter;
@@ -48,7 +47,6 @@ public sealed class CliExtractionRunPipeline : IExtractionRunPipeline
         IGitCommitParser commitParser,
         ILicenseAnalyzer licenseAnalyzer,
         IReasoningEffortMatrix effortMatrix,
-        IChatOptionsBuilder chatOptionsBuilder,
         TrainingExampleBuilder trainingBuilder,
         IDiffJsonFileWriter rawWriter,
         IDiffTrainingJsonFileWriter trainingWriter,
@@ -58,7 +56,6 @@ public sealed class CliExtractionRunPipeline : IExtractionRunPipeline
         ArgumentNullException.ThrowIfNull(commitParser);
         ArgumentNullException.ThrowIfNull(licenseAnalyzer);
         ArgumentNullException.ThrowIfNull(effortMatrix);
-        ArgumentNullException.ThrowIfNull(chatOptionsBuilder);
         ArgumentNullException.ThrowIfNull(trainingBuilder);
         ArgumentNullException.ThrowIfNull(rawWriter);
         ArgumentNullException.ThrowIfNull(trainingWriter);
@@ -68,7 +65,6 @@ public sealed class CliExtractionRunPipeline : IExtractionRunPipeline
         _commitParser = commitParser;
         _licenseAnalyzer = licenseAnalyzer;
         _effortMatrix = effortMatrix;
-        _chatOptionsBuilder = chatOptionsBuilder;
         _trainingBuilder = trainingBuilder;
         _rawWriter = rawWriter;
         _trainingWriter = trainingWriter;
@@ -188,11 +184,24 @@ public sealed class CliExtractionRunPipeline : IExtractionRunPipeline
         ValidateTemplate(effectiveTemplate);
         ValidatePromptOverride(input.LlmOverridePrompt, "--llm-override-prompt");
 
-        // Capability-data warnings and support checks stay behind LLM runs: auto is
-        // accepted by every model, so only a non-auto effort needs a support query.
+        // Only LLM runs perform capability lookups and report cache warnings.
+        // Auto is accepted by every model, so only a non-auto effort needs a support query.
+        ReasoningOptionsResult? reasoningResult = null;
         if (input.LlmAssistantOutput)
         {
-            await ReportCapabilityCacheStatusAsync(progress, cancellationToken).ConfigureAwait(false);
+            reasoningResult = await _effortMatrix
+                .GetChatOptionsAsync(effort, provider, model, cancellationToken).ConfigureAwait(false);
+
+            if (reasoningResult.Status == CacheStatus.Unavailable)
+            {
+                progress?.Report(new RunProgress(RunPhase.Warning,
+                    "Warning: capability data unavailable; proceeding with auto-only fallback."));
+            }
+            else if (reasoningResult.Status == CacheStatus.Stale)
+            {
+                progress?.Report(new RunProgress(RunPhase.Warning,
+                    "Warning: capability data is stale; proceeding with cached capability data."));
+            }
 
             if (effort != ReasoningEffort.Auto)
             {
@@ -216,12 +225,8 @@ public sealed class CliExtractionRunPipeline : IExtractionRunPipeline
             input.LlmAssistantOutput, progress,
             cancellationToken).ConfigureAwait(false);
 
-        // Chat options (and the matrix queries behind the builder) stay behind LLM runs
-        // so non-LLM runs never pay for capability-cache I/O. The options are unused
-        // when assistant output is disabled.
-        ChatOptions chatOptions = input.LlmAssistantOutput
-            ? _chatOptionsBuilder.BuildChatOptions(effort, provider, model)
-            : new ChatOptions();
+        // Non-LLM runs pass empty options and make no reasoning calls.
+        ChatOptions chatOptions = reasoningResult?.Options ?? new ChatOptions();
 
         TrainingExampleBuilder activeBuilder = _trainingBuilder;
         if (input.LlmAssistantOutput)
@@ -259,27 +264,6 @@ public sealed class CliExtractionRunPipeline : IExtractionRunPipeline
         await _trainingWriter.WriteToJsonFileAsync(counted, setup.OutputPath, cancellationToken).ConfigureAwait(false);
 
         return new ExtractionRunFacts(setup.OutputPath, setup.License, recordCount);
-    }
-
-    /// <summary>
-    /// Reports capability-catalog staleness through the progress sink before an LLM run,
-    /// mirroring the previous one-line stderr warnings. Fresh data is silent.
-    /// </summary>
-    private async Task ReportCapabilityCacheStatusAsync(
-        IProgress<RunProgress>? progress, CancellationToken cancellationToken)
-    {
-        CacheStatus status = await _effortMatrix.GetCacheStatusAsync(cancellationToken).ConfigureAwait(false);
-
-        if (status == CacheStatus.Unavailable)
-        {
-            progress?.Report(new RunProgress(RunPhase.Warning,
-                "Warning: capability data unavailable; proceeding with auto-only fallback."));
-        }
-        else if (status == CacheStatus.Stale)
-        {
-            progress?.Report(new RunProgress(RunPhase.Warning,
-                "Warning: capability data is stale; proceeding with cached capability data."));
-        }
     }
 
     /// <summary>

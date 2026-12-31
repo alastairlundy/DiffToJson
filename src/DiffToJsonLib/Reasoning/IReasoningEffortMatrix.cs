@@ -14,27 +14,17 @@
    limitations under the License.
  */
 
-using ModelsDotDevSharp;
-
 namespace DiffToJsonLib.Reasoning;
 
 public interface IReasoningEffortMatrix
 {
-    IReadOnlySet<ReasoningEffort> GetSupportedReasoningValues(string model);
-    bool ProducesReasoningOnAuto(string model);
-    AIModelReasoningOptionType? GetReasoningType(string model, string provider);
+    Task<IReadOnlySet<ReasoningEffort>> GetSupportedReasoningValuesAsync(
+        string model,
+        CancellationToken cancellationToken = default);
 
-    /// <summary>
-    /// Async variant of <see cref="GetSupportedReasoningValues(string)"/>: loads the
-    /// capability catalog without blocking, then answers from memory. Prefer this in
-    /// async paths; the synchronous variant never blocks on I/O and falls back to the
-    /// auto-only set until the catalog has been loaded.
-    /// </summary>
-    Task<IReadOnlySet<ReasoningEffort>> GetSupportedReasoningValuesAsync(string model, CancellationToken cancellationToken = default);
-
-    /// <summary>
-    /// Probes the backing capability data source. Implementations without a remote
-    /// catalog report <see cref="CacheStatus.Fresh"/>.
-    /// </summary>
-    Task<CacheStatus> GetCacheStatusAsync(CancellationToken cancellationToken = default);
+    Task<ReasoningOptionsResult> GetChatOptionsAsync(
+        ReasoningEffort reasoningEffort,
+        string provider,
+        string model,
+        CancellationToken cancellationToken = default);
 }

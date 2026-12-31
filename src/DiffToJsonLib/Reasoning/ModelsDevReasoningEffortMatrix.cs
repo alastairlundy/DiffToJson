@@ -15,11 +15,13 @@
  */
 
 using System.Collections.Frozen;
+using Microsoft.Extensions.AI;
 using ModelsDotDevSharp;
+using MeAiReasoningEffort = Microsoft.Extensions.AI.ReasoningEffort;
 
 namespace DiffToJsonLib.Reasoning;
 
-public sealed class ModelsDevReasoningEffortMatrix : IReasoningEffortMatrix
+internal sealed class ModelsDevReasoningEffortMatrix : IReasoningEffortMatrix
 {
     private static readonly HashSet<ReasoningEffort> AutoOnlySet =
     [
@@ -31,10 +33,9 @@ public sealed class ModelsDevReasoningEffortMatrix : IReasoningEffortMatrix
         ReasoningEffort.Auto, ReasoningEffort.On, ReasoningEffort.Off,
     ];
 
-    // Intentional: BudgetTokens Type carries no values list, so the
-    // catalog-driven set is {Auto,On,Off,Low}. BuildBudgetChatOptions retains
-    // Medium/High fractions for forward compatibility, but validation currently
-    // restricts pure BudgetTokens models to this set.
+    // BudgetTokens carries no values list, so the catalog-derived set is {Auto,On,Off,Low}.
+    // BuildBudgetChatOptions retains Medium/High fractions for forward compatibility, but
+    // validation restricts pure BudgetTokens models to this set.
     private static readonly HashSet<ReasoningEffort> BudgetSet =
     [
         ReasoningEffort.Auto, ReasoningEffort.On, ReasoningEffort.Off,
@@ -64,128 +65,90 @@ public sealed class ModelsDevReasoningEffortMatrix : IReasoningEffortMatrix
             ["max"] = ReasoningEffort.Max
         }.ToFrozenDictionary(StringComparer.OrdinalIgnoreCase);
 
-    private static readonly HashSet<string> EmptyVariants = new(StringComparer.OrdinalIgnoreCase);
+    private readonly CapabilityCache _cache;
 
-    private readonly CapabilityCache? _cache;
-    private readonly AIProviderInfo[]? _providers;
-
-    // Catalog observed by the in-memory constructor or by the most recent async cache
-    // probe (GetCacheStatusAsync / WarmUpAsync / GetSupportedReasoningValuesAsync).
-    // Synchronous query paths read only this snapshot and never block on I/O; before the
-    // first probe they see the empty catalog and fall back to auto-only / null model.
+    // Latest catalog snapshot captured from the capability cache. Reused while the cache
+    // keeps returning the same in-memory result, and replaced once the cache TTL expires.
     private volatile CatalogSnapshot? _loaded;
 
-    public ModelsDevReasoningEffortMatrix(CapabilityCache cache)
+    internal ModelsDevReasoningEffortMatrix(CapabilityCache cache)
     {
         _cache = cache;
     }
 
-    internal ModelsDevReasoningEffortMatrix(AIProviderInfo[] providers)
-    {
-        _providers = providers ?? [];
-        _loaded = new CatalogSnapshot(_providers, CacheStatus.Fresh);
-    }
-
-    /// <summary>
-    /// Last observed cache status, read from memory without I/O. Until an async probe
-    /// runs it reports <see cref="CacheStatus.Fresh"/>; prefer
-    /// <see cref="GetCacheStatusAsync"/> to probe the backing source (which can hit
-    /// the network).
-    /// </summary>
-    public CacheStatus CacheStatus => _cache is null
-        ? CacheStatus.Fresh
-        : _loaded?.Status ?? CacheStatus.Fresh;
-
-    public Task<CacheStatus> GetCacheStatusAsync(CancellationToken cancellationToken = default)
-    {
-        if (_cache is null)
-        {
-            return Task.FromResult(CacheStatus.Fresh);
-        }
-
-        return GetCacheStatusCoreAsync(cancellationToken);
-    }
-
-    private async Task<CacheStatus> GetCacheStatusCoreAsync(CancellationToken cancellationToken)
-    {
-        if (_cache is null)
-            return CacheStatus.Unavailable;
-        
-        CapabilityCacheResult result = await _cache.GetProviderInfosAsync(cancellationToken).ConfigureAwait(false);
-        CaptureCatalog(result);
-        return result.Status;
-    }
-
-    /// <summary>
-    /// Stores the probed catalog in memory so synchronous queries read real data
-    /// without ever blocking on cache I/O.
-    /// </summary>
-    private void CaptureCatalog(CapabilityCacheResult result)
-    {
-        _loaded = new CatalogSnapshot(result.Providers ?? [], result.Status);
-    }
-
-    public async Task WarmUpAsync(CancellationToken cancellationToken = default)
-    {
-        if (_cache is null || _providers is not null)
-        {
-            return;
-        }
-
-        await GetCacheStatusCoreAsync(cancellationToken).ConfigureAwait(false);
-    }
-
-    public IReadOnlySet<ReasoningEffort> GetSupportedReasoningValues(string model)
-    {
-        return GetSupportedReasoningValues(model, provider: "");
-    }
-
-    public IReadOnlySet<ReasoningEffort> GetSupportedReasoningValues(string model, string provider)
-    {
-        AIModelInfo? modelInfo = FindModel(model, provider);
-        if (modelInfo is null)
-            return AutoOnlySet;
-
-        return DeriveSupportedValues(modelInfo);
-    }
-
-    /// <summary>
-    /// Async variant of <see cref="GetSupportedReasoningValues(string)"/>: loads the
-    /// capability catalog without blocking, then answers from memory.
-    /// </summary>
-    public Task<IReadOnlySet<ReasoningEffort>> GetSupportedReasoningValuesAsync(
+    public async Task<IReadOnlySet<ReasoningEffort>> GetSupportedReasoningValuesAsync(
         string model, CancellationToken cancellationToken = default)
     {
-        return GetSupportedReasoningValuesAsync(model, provider: "", cancellationToken);
+        CatalogSnapshot snapshot = await EnsureCatalogLoadedAsync(cancellationToken).ConfigureAwait(false);
+        return GetSupportedReasoningValues(model, snapshot);
     }
 
-    /// <summary>
-    /// Async variant of <see cref="GetSupportedReasoningValues(string, string)"/>: loads the
-    /// capability catalog without blocking, then answers from memory.
-    /// </summary>
-    public async Task<IReadOnlySet<ReasoningEffort>> GetSupportedReasoningValuesAsync(
-        string model, string provider, CancellationToken cancellationToken = default)
+    public async Task<ReasoningOptionsResult> GetChatOptionsAsync(
+        ReasoningEffort reasoningEffort,
+        string provider,
+        string model,
+        CancellationToken cancellationToken = default)
     {
-        await EnsureCatalogLoadedAsync(cancellationToken).ConfigureAwait(false);
-        return GetSupportedReasoningValues(model, provider);
+        CatalogSnapshot snapshot = await EnsureCatalogLoadedAsync(cancellationToken).ConfigureAwait(false);
+        ChatOptions options = BuildChatOptions(reasoningEffort, provider, model, snapshot);
+        return new ReasoningOptionsResult(options, snapshot.Status);
     }
 
-    private Task EnsureCatalogLoadedAsync(CancellationToken cancellationToken)
+    private async Task<CatalogSnapshot> EnsureCatalogLoadedAsync(CancellationToken cancellationToken)
     {
-        if (_cache is null || _loaded is not null)
+        CapabilityCacheResult result = await _cache.GetProviderInfosAsync(cancellationToken).ConfigureAwait(false);
+
+        CatalogSnapshot? loaded = _loaded;
+        if (loaded is not null && loaded.IsFor(result))
+            return loaded;
+
+        CatalogSnapshot captured = new(result);
+        _loaded = captured;
+        return captured;
+    }
+
+    private static IReadOnlySet<ReasoningEffort> GetSupportedReasoningValues(string model, CatalogSnapshot snapshot)
+    {
+        AIModelInfo? modelInfo = FindModel(model, provider: "", snapshot);
+        return modelInfo is null ? AutoOnlySet : DeriveSupportedValues(modelInfo);
+    }
+
+    private static ChatOptions BuildChatOptions(
+        ReasoningEffort reasoningEffort, string provider, string model, CatalogSnapshot snapshot)
+    {
+        ChatOptions options = new();
+
+        bool reasoningUsed = reasoningEffort switch
         {
-            return Task.CompletedTask;
+            ReasoningEffort.Auto => ProducesReasoningOnAuto(model, snapshot),
+            ReasoningEffort.Off => false,
+            _ => true
+        };
+        int defaultMaxTokens = reasoningUsed ? 16_000 : 8_000;
+        options.MaxOutputTokens ??= defaultMaxTokens;
+
+        AIModelReasoningOptionType? reasoningType = GetReasoningType(model, provider, snapshot);
+
+        switch (reasoningType)
+        {
+            case AIModelReasoningOptionType.Toggle:
+                BuildToggleChatOptions(options, reasoningEffort, provider);
+                break;
+            case AIModelReasoningOptionType.BudgetTokens:
+                BuildBudgetChatOptions(options, reasoningEffort);
+                break;
+            case AIModelReasoningOptionType.Effort:
+                BuildEffortChatOptions(options, reasoningEffort, provider);
+                break;
+            // ReSharper disable once RedundantEmptySwitchSection
+            default:
+                break;
         }
 
-        return GetCacheStatusCoreAsync(cancellationToken);
+        return options;
     }
 
-    public bool ProducesReasoningOnAuto(string model)
-    {
-        return ProducesReasoningOnAuto(model, provider: "");
-    }
-
-    public bool ProducesReasoningOnAuto(string model, string provider)
+    private static bool ProducesReasoningOnAuto(string model, CatalogSnapshot snapshot)
     {
         if (string.IsNullOrWhiteSpace(model))
             return false;
@@ -195,35 +158,31 @@ public sealed class ModelsDevReasoningEffortMatrix : IReasoningEffortMatrix
         if (AutoExceptions.Contains(normalizedForExceptionCheck))
             return false;
 
-        AIModelInfo? modelInfo = FindModel(model, provider);
+        AIModelInfo? modelInfo = FindModel(model, provider: "", snapshot);
         return modelInfo?.SupportsReasoning == true;
     }
 
-    public AIModelReasoningOptionType? GetReasoningType(string model, string provider)
+    private static AIModelReasoningOptionType? GetReasoningType(
+        string model, string provider, CatalogSnapshot snapshot)
     {
-        AIModelInfo? modelInfo = FindModel(model, provider);
+        AIModelInfo? modelInfo = FindModel(model, provider, snapshot);
         if (modelInfo is null || modelInfo.ReasoningOptions is null || modelInfo.ReasoningOptions.Length == 0)
             return null;
 
         return modelInfo.ReasoningOptions[0].Type;
     }
 
-    private AIModelInfo? FindModel(string model, string provider)
+    private static AIModelInfo? FindModel(string model, string provider, CatalogSnapshot snapshot)
     {
         if (string.IsNullOrWhiteSpace(model))
             return null;
 
-        // In-memory only: never blocks on cache I/O. Async callers warm the catalog via
-        // GetCacheStatusAsync / WarmUpAsync / GetSupportedReasoningValuesAsync first; the
-        // internal-constructor path always has a snapshot (set in the constructor).
-        CatalogSnapshot? loaded = _loaded;
-        AIProviderInfo[] providers = _providers ?? loaded?.Providers ?? [];
+        AIProviderInfo[] providers = snapshot.Providers;
 
-        // Variant-aware: translate size suffixes (qwen3.5:9b -> qwen3.5-9b)
-        // only when the dash variant exists in the catalogue; otherwise fall back
-        // gracefully to the stripped id (never fabricated). The variant index is built
-        // once per loaded catalog (memoized on the snapshot) and reused across calls.
-        HashSet<string> variants = loaded?.GetVariants() ?? EmptyVariants;
+        // Translate size suffixes (qwen3.5:9b -> qwen3.5-9b) only when the dash
+        // variant exists in the catalog; otherwise use the stripped id. The variant
+        // index is built once per snapshot and reused across calls.
+        HashSet<string> variants = snapshot.GetVariants();
 
         string normalizedModel = ModelIdNormalizer.ResolveModelId(model, variants)
                                  ?? ModelIdNormalizer.ResolveModelId(model, availableVariants: null)
@@ -305,18 +264,161 @@ public sealed class ModelsDevReasoningEffortMatrix : IReasoningEffortMatrix
         return EffortNameMap.TryGetValue(value, out ReasoningEffort effort) ? effort : null;
     }
 
-    /// <summary>
-    /// Immutable view of one loaded provider catalog. The model-variant index is built
-    /// at most once per snapshot (i.e. per loaded catalog) and reused across queries;
-    /// concurrent first callers may build an equivalent set twice, which is benign.
-    /// </summary>
-    private sealed class CatalogSnapshot(AIProviderInfo[] providers, CacheStatus status)
+    private static void BuildEffortChatOptions(ChatOptions options, ReasoningEffort effort, string provider)
     {
+        string canonical = ModelsDevProviderMap.Normalize(provider);
+        if (string.Equals(canonical, "anthropic", StringComparison.OrdinalIgnoreCase))
+        {
+            BuildAnthropicEffortChatOptions(options, effort);
+        }
+        else
+        {
+            BuildOpenAiStyleEffortChatOptions(options, effort);
+        }
+    }
+
+    private static void BuildOpenAiStyleEffortChatOptions(ChatOptions options, ReasoningEffort effort)
+    {
+        MeAiReasoningEffort meaiEffort = effort switch
+        {
+            ReasoningEffort.Auto or ReasoningEffort.On => MeAiReasoningEffort.Medium,
+            ReasoningEffort.Off => MeAiReasoningEffort.None,
+            ReasoningEffort.Low => MeAiReasoningEffort.Low,
+            ReasoningEffort.Medium => MeAiReasoningEffort.Medium,
+            ReasoningEffort.High => MeAiReasoningEffort.High,
+            ReasoningEffort.XHigh or ReasoningEffort.Max => MeAiReasoningEffort.ExtraHigh,
+            _ => throw new ArgumentException("Invalid effort type", nameof(effort)),
+        };
+
+        options.Reasoning = new ReasoningOptions { Effort = meaiEffort };
+    }
+
+    private static void BuildAnthropicEffortChatOptions(ChatOptions options, ReasoningEffort effort)
+    {
+        string? value = effort switch
+        {
+            ReasoningEffort.Auto => null,
+            ReasoningEffort.On => null,
+            ReasoningEffort.Off => "off",
+            ReasoningEffort.Low => "low",
+            ReasoningEffort.Medium => "medium",
+            ReasoningEffort.High => "high",
+            ReasoningEffort.XHigh => "xhigh",
+            ReasoningEffort.Max => "max",
+            _ => null
+        };
+
+        if (value is not null)
+        {
+            options.AdditionalProperties ??= new AdditionalPropertiesDictionary();
+            options.AdditionalProperties["reasoning_effort"] = value;
+        }
+    }
+
+    internal static void BuildBudgetChatOptions(ChatOptions options, ReasoningEffort effort)
+    {
+        if (effort == ReasoningEffort.Off)
+        {
+            return;
+        }
+
+        long maxTokens = options.MaxOutputTokens ?? 8192;
+
+        double fraction = effort switch
+        {
+            ReasoningEffort.Auto => 0.50,
+            ReasoningEffort.On => 0.50,
+            ReasoningEffort.Low => 0.25,
+            ReasoningEffort.Medium => 0.50,
+            ReasoningEffort.High => 0.75,
+            _ => 0.50
+        };
+
+        long budgetTokens = Math.Max((long)Math.Floor(maxTokens * fraction), 1024);
+
+        options.AdditionalProperties ??= new AdditionalPropertiesDictionary();
+        options.AdditionalProperties["thinking"] = new Dictionary<string, object>(StringComparer.Ordinal)
+        {
+            ["type"] = "enabled",
+            ["budget_tokens"] = budgetTokens,
+        };
+    }
+
+    private static void BuildToggleChatOptions(ChatOptions options, ReasoningEffort effort, string provider)
+    {
+        // Ollama/Qwen3 uses chat_template_kwargs; MiniMax, DeepSeek, Anthropic,
+        // OpenAI, and OpenRouter use the MiniMax-style thinking string.
+        string canonical = ModelsDevProviderMap.Normalize(provider);
+        if (string.Equals(canonical, "ollama-cloud", StringComparison.OrdinalIgnoreCase))
+        {
+            BuildQwen3ToggleChatOptions(options, effort);
+        }
+        else if (string.Equals(canonical, "minimax", StringComparison.OrdinalIgnoreCase) ||
+                 string.Equals(canonical, "deepseek", StringComparison.OrdinalIgnoreCase) ||
+                 string.Equals(canonical, "anthropic", StringComparison.OrdinalIgnoreCase) ||
+                 string.Equals(canonical, "openai", StringComparison.OrdinalIgnoreCase) ||
+                 string.Equals(canonical, "openrouter", StringComparison.OrdinalIgnoreCase))
+        {
+            BuildMiniMaxToggleChatOptions(options, effort);
+        }
+        else
+        {
+            string thinkingType = effort switch
+            {
+                ReasoningEffort.Off => "false",
+                // ReSharper disable once RedundantSwitchExpressionArms
+                ReasoningEffort.Auto => "true",
+                _ => "true",
+            };
+
+            options.AdditionalProperties ??= new AdditionalPropertiesDictionary();
+            options.AdditionalProperties["thinking"] = thinkingType;
+        }
+    }
+
+    private static void BuildQwen3ToggleChatOptions(ChatOptions options, ReasoningEffort effort)
+    {
+        bool enableThinking = effort switch
+        {
+            ReasoningEffort.Off => false,
+            _ => true,
+        };
+
+        options.AdditionalProperties ??= new AdditionalPropertiesDictionary();
+        options.AdditionalProperties["chat_template_kwargs"] = new Dictionary<string, object>(StringComparer.Ordinal)
+        {
+            ["enable_thinking"] = enableThinking,
+        };
+    }
+
+    private static void BuildMiniMaxToggleChatOptions(ChatOptions options, ReasoningEffort effort)
+    {
+        string thinkingType = effort switch
+        {
+            ReasoningEffort.Off => "disabled",
+            ReasoningEffort.Auto => "adaptive",
+            _ => "enabled",
+        };
+
+        options.AdditionalProperties ??= new AdditionalPropertiesDictionary();
+        options.AdditionalProperties["thinking"] = thinkingType;
+    }
+
+    /// <summary>
+    /// Each snapshot holds one loaded catalog and its status. The snapshot builds
+    /// its model-variant index on first use and reuses it; concurrent first callers
+    /// may build the same index twice.
+    /// </summary>
+    private sealed class CatalogSnapshot(CapabilityCacheResult result)
+    {
+        private readonly CapabilityCacheResult _result = result;
         private volatile HashSet<string>? _variants;
 
-        public AIProviderInfo[] Providers { get; } = providers;
+        public AIProviderInfo[] Providers { get; } = result.Providers ?? [];
 
-        public CacheStatus Status { get; } = status;
+        public CacheStatus Status { get; } = result.Status;
+
+        public bool IsFor(CapabilityCacheResult candidate) => ReferenceEquals(_result, candidate);
 
         public HashSet<string> GetVariants()
         {

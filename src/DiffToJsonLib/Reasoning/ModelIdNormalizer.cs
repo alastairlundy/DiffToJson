@@ -18,7 +18,7 @@ using System.Text.RegularExpressions;
 
 namespace DiffToJsonLib.Reasoning;
 
-public static partial class ModelIdNormalizer
+internal static partial class ModelIdNormalizer
 {
     private static readonly HashSet<string> QuantizationSuffixes =
         new(StringComparer.OrdinalIgnoreCase)

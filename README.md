@@ -16,14 +16,14 @@ This can be useful for preparing git commit diffs and message data for training 
 
 Two output formats are available, selected via `--format`:
 
-- **`raw`** (legacy): PascalCase JSONL with flat fields — `Diff`, `CommitMessage`, `RepoName`, `License`, `RepoUrl`. Note: `--format raw` now honors the `--redaction` flag. Previously, the raw path always redacted commit messages.
+- **`raw`** (legacy): PascalCase JSONL with flat fields - `Diff`, `CommitMessage`, `RepoName`, `License`, `RepoUrl`. Note: `--format raw` now honors the `--redaction` flag. Previously, the raw path always redacted commit messages.
 - **`training`** (default): camelCase JSONL shaped for LLM post-training pipelines. Each record is a Training Example with a ChatML `messages` array, `provenance`, `legal`, and optionally `originalAssistantMessage`. See [Training Example Output](#training-example-output) below.
 
 ### Documented Information (raw format)
 * The Git Diff
-* The Git Commit Message associated with the diff
-* The license Name if a LICENSE.md, LICENSE.txt, or LICENSE file is present in the repo directory — An LLM call is required to compute this. As a fallback "Unknown" is returned otherwise.
-* The Git project name — Obtained from the Git Repo Directory name
+* The Git Commit Message for the diff
+* The license Name if a LICENSE.md, LICENSE.txt, or LICENSE file is present in the repo directory - An LLM call is required to compute this. As a fallback "Unknown" is returned otherwise.
+* The Git project name - Obtained from the Git Repo Directory name
 * The Git Repo URL if provided by the CLI caller.
 
 ### Training Example Output
@@ -52,7 +52,7 @@ The exact system/user text depends on the selected `--prompt-style` preset and a
 | `legal` | License identifier for the record's source code. Present on every record. |
 | `originalAssistantMessage` | The original commit message preserved alongside an LLM-generated assistant message. Present **only** when `--llm-assistant-output` is enabled; absent otherwise. |
 
-See [GLOSSARY.md](./GLOSSARY.md) for canonical definitions of Training Example, Provenance, Legal Metadata, and Original Assistant Message.
+See [GLOSSARY.md](./GLOSSARY.md) for definitions of Training Example, Provenance, Legal Metadata, and Original Assistant Message.
 
 ## Configuration & Requirements
 
@@ -65,7 +65,7 @@ To enable automatic license detection, you must provide an AI model configuratio
 * `--model-id`: The ID of the AI model to use (Required if `--license` is not provided).
 * `--endpoint-url`: The endpoint URL of the API (Required if `--license` is not provided. Not required by the client itself for `openai`, `anthropic`, or `ollama-cloud`, but the CLI currently requires it whenever `--license` is omitted).
 * `--provider`: The AI provider ID (e.g., `ollama`). If not specified (or unknown), it defaults to OpenAI compatible provider mode (`openai-compatible`).
-* `--api-key`: The API key for the provider (Required for most providers; not required for local `ollama`; optional for `ollama-cloud` — only sent as an `Authorization: Bearer` header when provided).
+* `--api-key`: The API key for the provider (Required for most providers; not required for local `ollama`; optional for `ollama-cloud` - only sent as an `Authorization: Bearer` header when provided).
 
 #### Environment variable fallback
 
@@ -207,13 +207,13 @@ The following validators enforce constraints between flags:
 
 | Condition | Outcome | Message |
 |:---|:---|:---|
-| `--llm-assistant-output` + `--format raw` | **Error** — incompatible | `Error: --llm-assistant-output is not compatible with --format raw.` |
-| `--llm-override-prompt` set without `--llm-assistant-output` | **Error** — override prompt requires override enabled | `Error: --llm-override-prompt requires --llm-assistant-output.` |
-| `--redaction none` + `--llm-assistant-output` | **Warning** — proceeds but may expose PII in LLM output | `Warning: --redaction none combined with --llm-assistant-output may expose PII in LLM output.` |
-| `--reasoning-effort` set to non-`auto` without `--llm-assistant-output` | **Error** — reasoning effort requires LLM output enabled | `Error: --reasoning-effort requires --llm-assistant-output when set to a value other than 'auto'.` |
-| `--reasoning-effort` set without `--model-id` (with `--llm-assistant-output`) | **Error** — model ID required for reasoning effort | `Error: --reasoning-effort requires --model-id when --llm-assistant-output is enabled.` |
-| `--reasoning-effort` set to an unknown value | **Error** — invalid value; CLI lists the values supported for the given model | `Error: --reasoning-effort '<value>' is not a valid value.` + `Supported values: ...` |
-| `--reasoning-effort` set to a value the model does not support | **Error** — model-specific rejection; CLI lists the supported values | `Error: --reasoning-effort '<value>' is not supported for provider '<provider>', model '<model>'.` + `Supported values: ...` |
+| `--llm-assistant-output` + `--format raw` | **Error** - incompatible | `Error: --llm-assistant-output is not compatible with --format raw.` |
+| `--llm-override-prompt` set without `--llm-assistant-output` | **Error** - override prompt requires override enabled | `Error: --llm-override-prompt requires --llm-assistant-output.` |
+| `--redaction none` + `--llm-assistant-output` | **Warning** - proceeds but may expose PII in LLM output | `Warning: --redaction none combined with --llm-assistant-output may expose PII in LLM output.` |
+| `--reasoning-effort` set to non-`auto` without `--llm-assistant-output` | **Error** - reasoning effort requires LLM output enabled | `Error: --reasoning-effort requires --llm-assistant-output when set to a value other than 'auto'.` |
+| `--reasoning-effort` set without `--model-id` (with `--llm-assistant-output`) | **Error** - model ID required for reasoning effort | `Error: --reasoning-effort requires --model-id when --llm-assistant-output is enabled.` |
+| `--reasoning-effort` set to an unknown value | **Error** - invalid value; CLI lists the values supported for the given model | `Error: --reasoning-effort '<value>' is not a valid value.` + `Supported values: ...` |
+| `--reasoning-effort` set to a value the model does not support | **Error** - model-specific rejection; CLI lists the supported values | `Error: --reasoning-effort '<value>' is not supported for provider '<provider>', model '<model>'.` + `Supported values: ...` |
 
 Unknown placeholders in `--system-prompt`, `--user-prompt`, or `--llm-override-prompt` also cause an error before any records are written.
 
@@ -246,9 +246,9 @@ Available via `--redaction`. Controls which stored fields are passed through the
 
 | Tier | CLI Value | Commit Message | Diff |
 |:---|:---|:---:|:---:|
-| None | `none` | — | — |
-| Message (default) | `message` | Redacted | — |
-| Diff | `diff` | — | Redacted |
+| None | `none` | Not redacted | Not redacted |
+| Message (default) | `message` | Redacted | Not redacted |
+| Diff | `diff` | Not redacted | Redacted |
 | All | `all` | Redacted | Redacted |
 
 Note: LLM-generated assistant text is always passed through the email redactor after generation, regardless of `--redaction`. The `--redaction none` + `--llm-assistant-output` warning still applies because the unredacted diff/message is sent to the external LLM in the request.
@@ -268,10 +268,10 @@ When `--llm-assistant-output` is enabled, the assistant message of each Training
 
 `--reasoning-effort` accepts `auto` (default), `on`, `off`, `low`, `medium`, `high`, `xhigh`, `max`, but the accepted subset is validated per (provider, model) against capability data fetched from [models.dev](https://models.dev) and cached locally (24-hour TTL, stale-serve fallback). The supported values are derived from the model's reasoning option type, not from a hardcoded list:
 
-- **Effort** — the graduated values advertised by the catalog (typically `on`/`off` plus `low` through `max`), always including `auto`.
-- **Toggle** — `auto`, `on`, `off` only (binary thinking models).
-- **BudgetTokens** — `auto`, `on`, `off`, `low` only; higher levels are rejected because budget-based models express intensity as a token budget rather than an effort level.
-- **Unknown model, or no reasoning options** — `auto` only.
+- **Effort** - the graduated values advertised by the catalog (typically `on`/`off` plus `low` through `max`), always including `auto`.
+- **Toggle** - `auto`, `on`, `off` only (binary thinking models).
+- **BudgetTokens** - `auto`, `on`, `off`, `low` only; higher levels are rejected because budget-based models express intensity as a token budget rather than an effort level.
+- **Unknown model, or no reasoning options** - `auto` only.
 
 Two deliberate exceptions never produce reasoning on `auto` even when the catalog says the model supports reasoning: the MiniMax M series (`minimax-m1`, `minimax-m2`, `minimax-m2.5`, `minimax-m3`) and `deepseek-chat`.
 
@@ -279,7 +279,7 @@ When capability data is unavailable (offline, models.dev unreachable), the CLI p
 
 If the value is invalid or unsupported for the given `--model-id`, the CLI exits with an error listing the supported values (see [Cross-Option Rules](#cross-option-rules)). `auto` keeps the default `MaxOutputTokens` behavior (16,000 when the model produces reasoning on `auto`, else 8,000).
 
-For **Effort**-type models the selected value is translated to each provider's wire format: on OpenAI-style providers `auto`/`on` are sent as `medium` and `off` is sent as an explicit `none`, while `low`, `medium` and `high` pass through and `xhigh`/`max` are sent as `extraHigh`. On Anthropic Effort models `auto`/`on` omit the property so the provider default applies, `off` is sent as `reasoning_effort: off`, and `low` through `max` (including `xhigh`) pass through verbatim.
+For **Effort**-type models the selected value is translated to each provider's wire format: on OpenAI-style providers `auto`/`on` are sent as `medium` and `off` is sent as an explicit `none`, while `low`, `medium`, and `high` pass through and `xhigh`/`max` are sent as `extraHigh`. On Anthropic Effort models `auto`/`on` omit the property so the provider default applies, `off` is sent as `reasoning_effort: off`, and `low` through `max` (including `xhigh`) pass through verbatim.
 
 ## How to Build
 
@@ -296,7 +296,7 @@ dotnet run --project src/DiffToJsonCli/DiffToJsonCli.csproj -- [args]
 ```
 
 ### Publishing (Native AOT)
-For high-performance execution and a standalone binary without requiring the .NET runtime, publish as Native AOT:
+For a standalone binary with faster startup and no .NET runtime dependency, publish as Native AOT:
 ```bash
 dotnet publish -c Release -r [runtime-identifier] -p:PublishAoT=true
 ```
@@ -316,7 +316,7 @@ The tool automatically discovers license information by searching for `LICENSE.m
 Merge commits are omitted from the output. The tool retrieves diffs via `git log -p`, which by default produces no diff output for merge commits. The parser skips any commit with an empty diff body, so merge commits are excluded regardless of format.
 
 ### Native AOT Compatibility
-The application is designed for Native AOT compatibility, ensuring fast startup times and a small deployment footprint.
+The application is designed to be Native AOT compatible. Native AOT publishing gives fast startup times and a small deployment footprint.
 
 ## Roadmap
 These are some things I'd like to work towards in future versions but are not guaranteed to appear in future versions.

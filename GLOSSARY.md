@@ -1,14 +1,14 @@
 # GLOSSARY
 
-This document serves as a glossary and domain map for the DiffToJson project. It contains canonical terms and their definitions, stripped of implementation details.
+This document is a glossary and domain map for the DiffToJson project. It defines domain terms without implementation details.
 
 ## Core Domain Terms
 
 ### Git Diff
-The set of changes introduced by a commit, including added, modified, and deleted lines, and the metadata associated with the affected files.
+The set of changes introduced by a commit, including added, modified, and deleted lines, and the metadata for the affected files.
 
 ### JSONL (JSON Lines)
-A text format where each single line is a valid JSON object, used here to represent individual commit diffs and their associated metadata for ML training.
+A text format where each single line is a valid JSON object, used here to represent individual commit diffs and their metadata for ML training.
 
 ### License Detection
 The process of identifying the legal license governing a codebase by analyzing `LICENSE*` files, which informs the metadata of the generated JSONL.

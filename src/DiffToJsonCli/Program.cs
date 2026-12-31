@@ -27,6 +27,7 @@ IServiceCollection services = new ServiceCollection();
 // The library only depends on System.IO.Abstractions; this is where the real
 // System.IO implementation is bound for every injected IFileSystem consumer.
 services.AddSingleton<IFileSystem, FileSystem>();
+services.AddDiffToJson();
 
 services.AddCliInvoke();
 services.AddRedaction(redaction =>
@@ -49,13 +50,6 @@ services.AddSingleton<TrainingExampleBuilder>();
 services.AddSingleton<IDiffJsonFileWriter, DiffJsonFileWriter>();
 services.AddSingleton<IDiffTrainingJsonFileWriter, DiffTrainingJsonFileWriter>();
 services.AddSingleton<IGitCommitParser, GitCommitParser>();
-services.AddSingleton<CapabilityCache>();
-services.AddSingleton<IReasoningEffortMatrix>(sp =>
-{
-    CapabilityCache cache = sp.GetRequiredService<CapabilityCache>();
-    return new ModelsDevReasoningEffortMatrix(cache);
-});
-services.AddSingleton<IChatOptionsBuilder, ChatOptionsBuilder>();
 services.AddSingleton<ILicenseAnalyzer, AILicenseAnalyzer>();
 services.AddSingleton<IExtractionRunPipeline, CliExtractionRunPipeline>();
 
