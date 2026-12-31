@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [0.9.0] - Unreleased
 
+### Added
+- Multi-targeting for .NET 10 and .NET 11 across the library, CLI, and test projects; CI installs both SDKs and the packed tool package includes `net10.0` and `net11.0` variants.
+- `IReasoningEffortMatrix` exposes asynchronous `GetSupportedReasoningValuesAsync` and `GetChatOptionsAsync` methods, which read a warm catalog snapshot with a memoized model-variant index per loaded catalog and `FrozenDictionary` effort-name lookup. Synchronous queries are no longer available; this release removes the former synchronous methods and `IChatOptionsBuilder`/`ChatOptionsBuilder`. Callers must migrate to `GetChatOptionsAsync` for chat options and register the library services with `AddDiffToJson`.
+
 ### Changed
 - Runtime dependencies: `CliInvoke` and `CliInvoke.Core` 3.2.0-beta.1 to 3.2.1; `Anthropic` 13.14.0 to 13.25.0; `Microsoft.Extensions.AI.Abstractions`, `Microsoft.Extensions.AI.OpenAI`, and `Microsoft.Extensions.Compliance.Redaction` 11.0.1 to 11.1.0; `ModelsDotDevSharp` 0.2.0 to 0.5.0; `Microsoft.Extensions.DependencyInjection` 11.0.0 to 11.0.1; `OllamaSharp` 5.5.2 to 5.5.7; `Kevlar` 1.5.1 to 1.5.2; `System.CommandLine` 3.0.0 to 3.0.1; `Meziantou.Analyzer` 3.0.342 to 3.0.367; `TestableIO.System.IO.Abstractions`, `TestableIO.System.IO.Abstractions.Wrappers`, and `TestableIO.System.IO.Abstractions.TestingHelpers` 23.1.0 to 23.1.1.
 - Testing dependencies: `FsCheck` 3.6.0 to 3.6.1; `TUnit` 1.87.12 to 1.96.0.
@@ -18,11 +22,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [0.8.0] - 2026-11-24
 
 ### Added
-- Multi-targeting for .NET 10 and .NET 11 across the library, CLI, and test projects; CI installs both SDKs and the packed tool package includes `net10.0` and `net11.0` variants.
 - `IFileSystem` (System.IO.Abstractions) injection across the capability cache, license analyzer, writers, and extraction run pipeline; `Program.cs` binds the real `FileSystem` in DI, replacing static `File`/`Directory` calls with testable file system abstractions.
 - `TestableIO.System.IO.Abstractions` (lib), `TestableIO.System.IO.Abstractions.Wrappers` (CLI), and `TestableIO.System.IO.Abstractions.TestingHelpers` (tests) packages.
 - `Meziantou.Analyzer` added to both src projects.
-- `IReasoningEffortMatrix` exposes asynchronous `GetSupportedReasoningValuesAsync` and `GetChatOptionsAsync` methods, which read a warm catalog snapshot with a memoized model-variant index per loaded catalog and `FrozenDictionary` effort-name lookup. Synchronous queries are no longer available; this release removes the former synchronous methods and `IChatOptionsBuilder`/`ChatOptionsBuilder`. Callers must migrate to `GetChatOptionsAsync` for chat options and register the library services with `AddDiffToJson`.
 - Apache 2.0 license headers on the remaining 19 src files.
 - Dependency-advisories note in `SECURITY.md`.
 
@@ -35,7 +37,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Prompt placeholder validation now uses a named capture group.
 - Dependabot cooldown reduced to 3 days.
 - Global usings cleanup.
-- **Runtime dependencies**: `CliInvoke` and `CliInvoke.Core` 3.0.3 to 3.2.0-beta.1; `Anthropic` 12.57.0 to 13.13.0; `Microsoft.Extensions.AI.Abstractions`, `Microsoft.Extensions.AI.OpenAI` and `Microsoft.Extensions.Compliance.Redaction` 10.11.0 to 11.0.1; `Microsoft.Extensions.DependencyInjection` 10.0.13 to 11.0.0; `OllamaSharp` 5.5.0 to 5.5.2; `Kevlar` 1.3.0 to 1.5.1; `System.CommandLine` 2.0.13 to 3.0.0; added `TestableIO.System.IO.Abstractions` 23.1.0 (lib) and `TestableIO.System.IO.Abstractions.Wrappers` 23.1.0 (CLI); added `Meziantou.Analyzer` 3.0.342.
+- **Runtime dependencies**: `CliInvoke` and `CliInvoke.Core` 3.0.3 to 3.2.0-beta.1; `Anthropic` 12.57.0 to 13.13.0; `Microsoft.Extensions.AI.Abstractions`, `Microsoft.Extensions.AI.OpenAI`, and `Microsoft.Extensions.Compliance.Redaction` 10.11.0 to 11.0.1; `Microsoft.Extensions.DependencyInjection` 10.0.13 to 11.0.0; `OllamaSharp` 5.5.0 to 5.5.2; `Kevlar` 1.3.0 to 1.5.1; `System.CommandLine` 2.0.13 to 3.0.0; added `TestableIO.System.IO.Abstractions` 23.1.0 (lib) and `TestableIO.System.IO.Abstractions.Wrappers` 23.1.0 (CLI); added `Meziantou.Analyzer` 3.0.342.
 - **Testing dependencies**: `FsCheck` 3.4.0 to 3.6.0; `TUnit` 1.75.0 to 1.87.12; added `TestableIO.System.IO.Abstractions.TestingHelpers` 23.1.0.
 
 ### Removed
@@ -60,10 +62,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - New `DiffToJsonCli.Tests` project covering pipeline precedence, gates, fallback, effort, dispatch, phases, facts, cancellation, and exit codes; added to the solution and CI workflow.
 
 ### Changed
-- Updated CliInvoke to 3.0.3 (3.0.0 is affected by [GHSA-h4rx-7jm8-fr3g](https://github.com/alastairlundy/CliInvoke/security/advisories/GHSA-h4rx-7jm8-fr3g)), but DiffToJson never invokes a runner, so the vulnerable code path is unreachable
+- Updated CliInvoke to 3.0.3 because 3.0.0 is affected by [GHSA-h4rx-7jm8-fr3g](https://github.com/alastairlundy/CliInvoke/security/advisories/GHSA-h4rx-7jm8-fr3g). DiffToJson never invokes a runner, so the vulnerable code path is unreachable.
 - `Program.cs` substantially reworked to delegate to the extraction run pipeline; license file discovery moved out of the CLI helpers.
 - Dependabot configuration: schedules tuned and a version cooldown added.
-- **Runtime dependencies**: `CliInvoke` and `CliInvoke.Core` 3.0.0 to 3.0.3; `Anthropic` 12.48.0 to 12.57.0; `Microsoft.Extensions.AI.Abstractions`, `Microsoft.Extensions.AI.OpenAI` and `Microsoft.Extensions.Compliance.Redaction` 10.10.0 to 10.11.0; `Microsoft.Extensions.DependencyInjection` 10.0.12 to 10.0.13; `OllamaSharp` 5.4.30 to 5.5.0; `Kevlar` 1.1.1 to 1.3.0; `System.CommandLine` 2.0.12 to 2.0.13.
+- **Runtime dependencies**: `CliInvoke` and `CliInvoke.Core` 3.0.0 to 3.0.3; `Anthropic` 12.48.0 to 12.57.0; `Microsoft.Extensions.AI.Abstractions`, `Microsoft.Extensions.AI.OpenAI`, and `Microsoft.Extensions.Compliance.Redaction` 10.10.0 to 10.11.0; `Microsoft.Extensions.DependencyInjection` 10.0.12 to 10.0.13; `OllamaSharp` 5.4.30 to 5.5.0; `Kevlar` 1.1.1 to 1.3.0; `System.CommandLine` 2.0.12 to 2.0.13.
 - **Testing dependencies**: `TUnit` 1.68.4 to 1.75.0.
 - `GLOSSARY.md` updated with new pipeline terminology.
 
@@ -100,6 +102,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Hardened the capability cache, made startup non-blocking when capability data is missing, and fixed model ID normalization and dispatch.
 - Fixed Verify snapshot line-ending failures on Windows.
 
-[Unreleased]: https://github.com/alastairlundy/DiffToJson/compare/0.7.0...HEAD
+[Unreleased]: https://github.com/alastairlundy/DiffToJson/compare/0.9.0...HEAD
+[0.9.0]: https://github.com/alastairlundy/DiffToJson/compare/0.8.0...HEAD
 [0.7.0]: https://github.com/alastairlundy/DiffToJson/compare/0.6.0...0.7.0
 [0.6.0]: https://github.com/alastairlundy/DiffToJson/compare/0.5.1...0.6.0
